@@ -905,7 +905,10 @@
   /* clic sur un univers : la caméra plonge dans l'image, puis téléportation dans l'univers */
   function chooseWorld(w) {
     if (entered || !hub.showing || hub.dive) return;
-    if (wantSound) setSound(true);
+    /* le son démarre à l'arrivée dans l'univers choisi (pas avant, sinon on entendrait l'ancien univers) ;
+       on prépare juste l'audio maintenant, pendant le clic, comme l'exigent les navigateurs */
+    if (wantSound && !soundOn) { if (!audio) audio = buildAudio(); if (audio) audio.ctx.resume(); hub.soundOnArrival = true; }
+    if (!wantSound && soundOn) setSound(false);
     hub.dive = { c: hub.cards.find((c) => c.w === w), t: 0 };
     hubLabels.classList.add("is-leaving");
     loaderEl.classList.add("is-diving");
@@ -916,6 +919,7 @@
     hub.dive = null;   /* la plongée est finie : l'écran de choix s'arrête (sinon il relancerait l'arrivée sans fin) */
     switchWorld(w);
     enter(false);
+    if (hub.soundOnArrival) { hub.soundOnArrival = false; setSound(true); }
     mode = "warp";
     document.body.classList.add("is-warp");
     Object.assign(warp, { active: true, t: 0.95, to: w, switched: true, fx: 1 });
@@ -1522,6 +1526,19 @@
     document.body.classList.add("is-warp");
     hubReturn = { t: 0 };
     whoosh();
+    hubSilence();
+  }
+  /* retour à l'accueil : la musique s'éteint en fondu sur 5 secondes */
+  function hubSilence() {
+    if (!audio) return;
+    const now = audio.ctx.currentTime;
+    const fade = (g) => { g.gain.cancelScheduledValues(now); g.gain.setValueAtTime(g.gain.value, now); g.gain.linearRampToValueAtTime(0, now + 5); };
+    fade(audio.synthGain);
+    for (const t of audio.tracks.values()) {
+      fade(t.g);
+      clearTimeout(t.stop);
+      t.stop = setTimeout(() => { if (!entered) t.el.pause(); }, 5300);
+    }
   }
   function resetHub() {
     entered = false;
@@ -1536,6 +1553,10 @@
     target = current = prevCurrent = -FLY_IN;
     layoutHub();
     camera.position.set(0, hub.camY, hub.dist + HUB_FAR);
+    /* l'interrupteur de son de l'accueil reflète l'état actuel */
+    wantSound = soundOn;
+    $("#loaderSound").setAttribute("aria-pressed", String(wantSound));
+    $("#loaderSoundLabel").textContent = wantSound ? "Son activé" : "Son désactivé";
   }
   $("#btnWorlds").addEventListener("click", goToHub);
   $("#btnAbout").addEventListener("click", () => { if (mode === "warp") return; leaveOverlays(); target = W.MAX_S; });
@@ -1808,6 +1829,7 @@
     worlds: openWorlds,
     teleport: (i) => teleport(worlds[i]),
     world: (i) => { switchWorld(worlds[i]); },
+    audioInfo: () => (audio ? [...audio.tracks.entries()].map(([k, t]) => `${k.split('/').pop()} volume ${t.g.gain.value.toFixed(2)} ${t.el.paused ? 'en pause' : 'joue'}`).join(' | ') : 'pas de son'),
     zoomInfo: () => ({ k: +zoom.k.toFixed(2), tk: +zoom.tk.toFixed(2), x: +zoom.tx.toFixed(3), y: +zoom.ty.toFixed(3), mode }),
     info: () => ({ world: W.nom, MAX_S: W.MAX_S, current, target, mode, entered, loaded: doneCount, total: totalCount, errors: worlds.flatMap((w) => w.items.filter((i) => i.state === "error").map((i) => i.url)) }),
     get items() { return W.items; },
