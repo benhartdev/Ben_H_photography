@@ -1,4 +1,4 @@
-# Perspectives — guide pratique
+# Site de Benjamin Hoffelé — guide pratique
 
 ## Lancer le site
 Les effets 3D ont besoin d'un petit serveur local. Dans Git Bash, à la racine du projet :
@@ -13,7 +13,7 @@ Puis ouvre http://localhost:8000 dans Chrome ou Edge. Pour arrêter : Ctrl + C.
 - `js/photos.js` : **les univers, chapitres et photos** (fichier à modifier).
 - `js/main.js` : l'expérience 3D (normalement on n'y touche pas).
 - `photos/` : tes originaux (gardés sur le PC, pas envoyés sur GitHub).
-- `photos-web/` : copies allégées utilisées par le site ; `photos-web/objets/` pour l'univers Écrins.
+- `photos-web/` : copies allégées utilisées par le site ; `photos-web/objets/` pour l'univers Subrosa Studio.
 - `son/` : ta bande son (`ambiance.mp3`), facultative.
 
 ## Ajouter une photo
@@ -37,8 +37,8 @@ en haut de `js/photos.js`). Sans fichier, le site joue une ambiance générée.
     git commit -m "Description de ce que tu as changé"
     git push
 
-## Titres 3D de Perspectives (police BankGothic Md BT)
-Les grands titres 3D de l'univers Perspectives sont des images (`titres/perspectives/`),
+## Titres 3D de Paysages urbains (police BankGothic Md BT)
+Les grands titres 3D de l'univers Paysages urbains sont des images (`titres/perspectives/`),
 dessinées avec la police BankGothic Md BT installée sur le PC. La police elle-même n'est
 jamais publiée (licence). Après avoir renommé un chapitre dans `js/photos.js`, redessine-les :
 

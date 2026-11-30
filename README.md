@@ -1,15 +1,16 @@
-# Perspectives — Benjamin Hoffelé, photographe
+# Benjamin Hoffelé — site photographe
 
 Site portfolio immersif en 3D. On ne fait pas défiler une page : on **avance dans un couloir**
 où les photographies flottent de part et d'autre, se matérialisent à l'approche et se reflètent
 sur un sol invisible.
 
-## Deux univers
+## Trois univers
 
 | Univers | Contenu | Ambiance |
 |---|---|---|
-| **Perspectives** | Photographies (architecture, ville, nuit, industrie, nature) | Couloir noir, photos de part et d'autre, lignes de fuite |
-| **Écrins** | Mise en valeur d'objets d'art | Œuvres en lévitation dans le noir, chacune sous son projecteur, halo bleuté |
+| **Paysages urbains** | Photographies (architecture, ville, nuit, industrie, nature) | Couloir noir, photos de part et d'autre, lignes de fuite |
+| **Subrosa Studio** | Mise en valeur d'objets d'art | Œuvres en lévitation dans le noir, chacune sous son projecteur, halo bleuté |
+| **Voyages** | Portraits du monde (visages, enfances, rencontres, horizons) | Couloir aux tons chauds, poussière dorée |
 
 On passe de l'un à l'autre par le menu **Univers** : effet de téléportation (aspiration, distorsion,
 fondu au noir) puis arrivée dans l'autre monde.
@@ -46,7 +47,7 @@ Puis ouvrir <http://localhost:8000> dans Chrome ou Edge.
 | `css/style.css` | Apparence |
 | `js/photos.js` | Univers, chapitres, photos, bande son |
 | `js/main.js` | Scène 3D et effets |
-| `photos-web/` | Photos allégées utilisées par le site (`photos-web/objets/` pour Écrins) |
+| `photos-web/` | Photos allégées utilisées par le site (`photos-web/objets/` pour Subrosa Studio) |
 | `son/` | Bande son (facultative) |
 
 Les originaux haute définition (`photos/`) ne sont pas publiés dans ce dépôt.

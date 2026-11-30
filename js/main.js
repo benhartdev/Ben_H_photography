@@ -1,5 +1,5 @@
 /* =========================================================
-   PERSPECTIVES — l'expérience 3D, en plusieurs univers
+   BENJAMIN HOFFELÉ — l'expérience 3D, en plusieurs univers
    - « couloir » : on avance dans une galerie de photographies
    - « ecrin »   : des objets d'art en lévitation, sous projecteur
    Les photos et les univers se règlent dans js/photos.js
@@ -24,6 +24,9 @@
     document.querySelectorAll('[data-contact="mail"]').forEach((a) => { a.href = "mailto:" + m; a.textContent = m; });
     document.querySelectorAll('[data-contact="tel"]').forEach((a) => { a.href = "tel:+33" + t.join("").slice(1); a.textContent = t.join(" "); });
   }
+
+  /* année du copyright, toujours à jour */
+  if ($("#copyYear")) $("#copyYear").textContent = new Date().getFullYear();
 
   function notice(title, html) {
     $("#noticeTitle").textContent = title;
@@ -67,6 +70,11 @@
     couloir: {
       bg: 0x0a0a0b, step: 4.4, chGap: 10, view: 6.2, fog: [9, 34],
       ink: "rgba(235,231,224,", accent: "rgba(235,231,224,", dust: [0.93, 0.91, 0.87], dustCount: 2400
+    },
+    /* comme le couloir, mais aux tons chauds : poussière dorée, accents ambrés */
+    voyage: {
+      bg: 0x0b0a09, step: 4.4, chGap: 10, view: 6.2, fog: [9, 34],
+      ink: "rgba(238,231,220,", accent: "rgba(222,190,140,", dust: [1.0, 0.86, 0.66], dustCount: 2400
     },
     ecrin: {
       bg: 0x06070b, step: 6.4, chGap: 11, view: 5.2, fog: [8, 31],
@@ -233,7 +241,7 @@
 
   /* ---------- 4. Construction des univers ---------- */
   const CFG = typeof UNIVERS !== "undefined" && UNIVERS.length ? UNIVERS : [{
-    nom: "Perspectives", accroche: "Photographies", sousTitre: "Une traversée en noir et blanc", style: "couloir",
+    nom: "Paysages urbains", accroche: "Photographies", sousTitre: "Une traversée en noir et blanc", style: "couloir",
     dossier: typeof DOSSIER_PHOTOS !== "undefined" ? DOSSIER_PHOTOS : "photos/",
     chapitres: typeof CHAPITRES !== "undefined" ? CHAPITRES : []
   }];
@@ -278,7 +286,7 @@
         uTex: { value: blank }, uLoaded: { value: 0 }, uReveal: { value: 0 }, uVel: { value: 0 },
         uHover: { value: 0 }, uMouse: { value: new THREE.Vector2(0.5, 0.5) }, uTime,
         uBg: { value: new THREE.Vector3(w.bg.r, w.bg.g, w.bg.b) }, uReflect: { value: 0 }, uDim: { value: 1 },
-        uMask: { value: ecrin ? 1 : 0 }, uFog: { value: new THREE.Vector2(st.fog[0], st.fog[1]) }
+        uMask: { value: 0 }, uFog:   /* photos affichées en entier (plus de bords fondus) */ { value: new THREE.Vector2(st.fog[0], st.fog[1]) }
       };
       const common = { vertexShader: PHOTO_VERT, fragmentShader: PHOTO_FRAG, transparent: true, extensions: { derivatives: true } };
       it.u = u;
@@ -399,18 +407,21 @@
       it.refl.rotation.set(0, rot, 0);
       it.refl.scale.set(wd, -h, 1);
       if (w.ecrin) {
-        const top = 4.6, rad = Math.max(wd, h) * 0.62;
+        /* faisceau qui tombe d'en haut : à hauteur du haut de la photo, il a la largeur de la photo */
+        const top = 4.6, H = top - FLOOR_Y, yt = y + h / 2;
+        const rad = (wd / 2) * 1.08 * H / Math.max(0.5, top - yt);
         it.beam.position.set(x, FLOOR_Y, it.z);
-        it.beam.scale.set(rad, top - FLOOR_Y, rad);
+        it.beam.rotation.set(0, rot, 0);
+        it.beam.scale.set(rad, H, rad * 0.45);
         it.pool.position.set(x, FLOOR_Y + 0.01, it.z);
-        it.pool.scale.setScalar(rad * 2.4);
+        it.pool.scale.set(rad * 2.1, rad * 0.95, 1);
         it.halo.position.set(x, y, it.z - 0.08);
         it.halo.rotation.set(0, rot, 0);
         it.halo.scale.set(wd * 1.7, h * 1.7, 1);
       }
     });
     const titleScale = narrow ? clamp((innerWidth / innerHeight) * 1.25, 0.45, 1) : 1;
-    w.titleMeshes.forEach((m) => m.scale.setScalar(titleScale));
+    w.titleMeshes.forEach((m) => m.scale.setScalar(m.userData.noScale ? 1 : titleScale));
   }
 
   /* ---------- 5. Titres flottants (dessinés en texte) ---------- */
@@ -424,25 +435,37 @@
     return out;
   }
   function textPlane(w, lines, wd, h, zz, opts = {}) {
+    /* toile 2048 x 1024 (paysage) par défaut, ou au format demandé (ex. 1024 x 2048 pour un téléphone) */
     const cv = document.createElement("canvas");
-    cv.width = 2048; cv.height = 1024;
+    cv.width = opts.cw || 2048; cv.height = opts.ch || 1024;
+    const cx = cv.width / 2;
     const ctx = cv.getContext("2d");
     ctx.textAlign = "center"; ctx.textBaseline = "middle";
     lines.forEach((l) => {
-      if (l.rule) { ctx.fillStyle = l.color; ctx.fillRect(1024 - l.rule / 2, l.y, l.rule, 2); return; }
+      if (l.rule) { ctx.fillStyle = l.color; ctx.fillRect(cx - l.rule / 2, l.y, l.rule, 2); return; }
       if (l.img) {
         if (l.img.naturalWidth) {
           const ih = (l.w * l.img.naturalHeight) / l.img.naturalWidth;
           ctx.globalAlpha = l.alpha || 1;
-          ctx.drawImage(l.img, 1024 - l.w / 2, l.y - ih / 2, l.w, ih);
+          ctx.drawImage(l.img, cx - l.w / 2, l.y - ih / 2, l.w, ih);
           ctx.globalAlpha = 1;
         }
         return;
       }
-      ctx.font = l.font; ctx.fillStyle = l.color;
+      let font = l.font;
+      ctx.font = font; ctx.fillStyle = l.color;
       if ("letterSpacing" in ctx) ctx.letterSpacing = l.spacing || "0px";
-      if (l.wrap) wrapLines(ctx, l.text, l.wrap).forEach((t, i) => ctx.fillText(t, 1024, l.y + i * l.lh));
-      else ctx.fillText(l.text, 1024, l.y);
+      /* texte trop long pour une ligne : on réduit la taille jusqu'à ce qu'il tienne */
+      if (l.maxW) {
+        let size = parseInt((font.match(/(\d+)px/) || [0, 0])[1], 10);
+        while (size > 20 && ctx.measureText(l.text).width > l.maxW) {
+          size -= 6;
+          font = font.replace(/\d+px/, size + "px");
+          ctx.font = font;
+        }
+      }
+      if (l.wrap) wrapLines(ctx, l.text, l.wrap).forEach((t, i) => ctx.fillText(t, cx, l.y + i * l.lh));
+      else ctx.fillText(l.text, cx, l.y);
     });
     const tex = new THREE.CanvasTexture(cv);
     tex.anisotropy = maxAniso;
@@ -470,27 +493,91 @@
     const img = (name) => (w.cfg.titresImages ? { image: w.cfg.titresImages + name } : {});
     textPlane(w, [
       { text: `BENJAMIN HOFFELÉ  —  ${(w.accroche || "").toUpperCase()}`, font: `300 34px ${MONO}`, color: A + ".7)", spacing: "14px", y: 300 },
-      { text: w.nom, font: `italic 300 300px ${SERIF}`, color: I + "1)", y: 540 },
+      { text: w.nom, font: `italic 300 300px ${SERIF}`, color: I + "1)", y: 540, maxW: 1880 },
       { rule: 120, color: A + ".45)", y: 720 },
       { text: w.sousTitre, font: `300 60px ${SERIF}`, color: I + ".7)", y: 800 }
     ], 8.6, 4.3, -3, img("intro.png"));
     w.chapters.forEach((c) => textPlane(w, [
       { text: `CHAPITRE ${ROMAN[c.index] || c.index + 1}`, font: `300 34px ${MONO}`, color: A + ".7)", spacing: "14px", y: 300 },
       { rule: 90, color: A + ".45)", y: 350 },
-      { text: c.titre, font: `italic 300 240px ${SERIF}`, color: I + "1)", y: 530 },
+      { text: c.titre, font: `italic 300 240px ${SERIF}`, color: I + "1)", y: 530, maxW: 1880 },
       { text: c.sousTitre, font: `300 64px ${SERIF}`, color: I + ".72)", y: 720 },
       { text: `${pad(c.items.length)} ${w.ecrin ? "ŒUVRES" : "PHOTOGRAPHIES"}`, font: `300 26px ${MONO}`, color: A + ".55)", spacing: "10px", y: 830 }
     ], 7.4, 3.7, c.z, img(`chapitre-${c.index + 1}.png`)));
-    const txt = (s) => ($(s) ? $(s).textContent.replace(/\s+/g, " ").trim() : "");
-    textPlane(w, [
-      { text: "ÉPILOGUE", font: `300 30px ${MONO}`, color: A + ".7)", spacing: "14px", y: 140 },
-      { text: txt(".about__quote"), font: `italic 300 108px ${SERIF}`, color: I + "1)", y: 290, wrap: 1760, lh: 118 },
-      { text: txt(".about__text"), font: `300 33px Inter, sans-serif`, color: I + ".62)", y: 520, wrap: 1300, lh: 54 },
-      { img: logoImg, w: 500, alpha: 0.92, y: 785 },
-      { text: txt(".about__mail"), font: `300 64px ${SERIF}`, color: I + "1)", y: 880 },
-      { text: txt(".about__tel"), font: `300 30px ${MONO}`, color: I + ".6)", spacing: "10px", y: 950 }
-    ], 7.4, 3.7, w.EPI_Z, { epi: true, y: 0.1 });
+    buildEpilogue(w);
     layoutWorld(w);
+  }
+
+  /* Épilogue 3D : copie exacte de la mise en page du texte « À propos » sur l'écran du visiteur.
+     Au bout du couloir, le panneau couvre tout l'écran et chaque élément est à la même place
+     que le vrai texte : le passage de l'un à l'autre est invisible (téléphone comme PC). */
+  const EPI_DIST = 5.6;
+  function buildEpilogue(w) {
+    if (w.epiMesh) {
+      w.group.remove(w.epiMesh);
+      w.epiMesh.material.map.dispose();
+      w.epiMesh.geometry.dispose();
+      w.titleMeshes = w.titleMeshes.filter((m) => m !== w.epiMesh);
+    }
+    const btn = $("#aboutNext");
+    const saved = btn.textContent;
+    const next = worlds.length > 1 ? worlds[(w.index + 1) % worlds.length] : null;
+    btn.textContent = next ? `Voyager vers ${next.nom} →` : "";
+    const VW = innerWidth, VH = innerHeight, k = 2048 / Math.max(VW, VH);
+    const cv = document.createElement("canvas");
+    cv.width = Math.round(VW * k); cv.height = Math.round(VH * k);
+    const ctx = cv.getContext("2d");
+    ctx.scale(k, k);
+    ctx.textAlign = "center"; ctx.textBaseline = "middle";
+    const drawText = (el) => {
+      const r = el.getBoundingClientRect();
+      if (!r.width || !el.textContent.trim()) return;
+      const cs = getComputedStyle(el);
+      ctx.font = `${cs.fontStyle} ${cs.fontWeight} ${cs.fontSize} ${cs.fontFamily}`;
+      if ("letterSpacing" in ctx) ctx.letterSpacing = cs.letterSpacing === "normal" ? "0px" : cs.letterSpacing;
+      ctx.fillStyle = cs.color;
+      ctx.globalAlpha = parseFloat(cs.opacity) || 1;
+      let text = el.textContent.replace(/\s+/g, " ").trim();
+      if (cs.textTransform === "uppercase") text = text.toUpperCase();
+      const lh = parseFloat(cs.lineHeight) || parseFloat(cs.fontSize) * 1.2;
+      const lines = wrapLines(ctx, text, r.width + 2);
+      const y0 = r.top + (r.height - lines.length * lh) / 2 + lh / 2;
+      lines.forEach((t, i) => ctx.fillText(t, r.left + r.width / 2, y0 + i * lh));
+      ctx.globalAlpha = 1;
+    };
+    const drawPill = (el) => {
+      const r = el.getBoundingClientRect();
+      if (!r.width || !el.textContent.trim()) return;
+      const cs = getComputedStyle(el);
+      ctx.strokeStyle = cs.borderTopColor; ctx.lineWidth = parseFloat(cs.borderTopWidth) || 1;
+      const rad = Math.min(r.height / 2, parseFloat(cs.borderTopLeftRadius) || 0);
+      ctx.beginPath();
+      if (ctx.roundRect) ctx.roundRect(r.left + 0.5, r.top + 0.5, r.width - 1, r.height - 1, rad); else ctx.rect(r.left, r.top, r.width, r.height);
+      ctx.stroke();
+      drawText(el);
+    };
+    const logo = $(".about__logo");
+    if (logo && logoImg.naturalWidth) {
+      const r = logo.getBoundingClientRect();
+      ctx.globalAlpha = parseFloat(getComputedStyle(logo).opacity) || 1;
+      ctx.drawImage(logoImg, r.left, r.top, r.width, r.height);
+      ctx.globalAlpha = 1;
+    }
+    [".about__kicker", ".about__quote", ".about__text", ".about__mail", ".about__tel", "#restart"].forEach((sel) => { const el = $(sel); if (el) drawText(el); });
+    document.querySelectorAll(".about__links a").forEach(drawText);
+    drawPill(btn);
+    btn.textContent = saved;
+
+    const tf = Math.tan(THREE.MathUtils.degToRad(camera.fov) / 2);
+    const ph = 2 * EPI_DIST * tf, pw = ph * camera.aspect;
+    const tex = new THREE.CanvasTexture(cv);
+    tex.anisotropy = maxAniso;
+    const mesh = new THREE.Mesh(new THREE.PlaneGeometry(pw, ph), new THREE.MeshBasicMaterial({ map: tex, transparent: true, depthWrite: false, opacity: 0 }));
+    mesh.position.set(0, 0, w.END_Z - EPI_DIST);
+    mesh.userData = { z: w.END_Z - EPI_DIST, epi: true, noScale: true };
+    w.group.add(mesh);
+    w.titleMeshes.push(mesh);
+    w.epiMesh = mesh;
   }
 
   /* ---------- 6. Chargement des images ---------- */
@@ -526,13 +613,17 @@
 
   let active = 0, doneCount = 0;
   const totalCount = worlds.reduce((n, w) => n + w.items.length, 0);
-  const FIRST = Math.min(4, worlds[0].items.length);
-  const firstSet = new Set(worlds[0].items.slice(0, FIRST));
+  /* avant d'entrer : les 4 premières photos du premier univers + la première de chaque autre univers
+     (pour l'aperçu sur l'écran de choix) */
+  const firstSet = new Set([...worlds[0].items.slice(0, 4), ...worlds.slice(1).map((w) => w.items[0]).filter(Boolean)]);
+  const FIRST = firstSet.size;
   let firstDone = 0;
   function pump() {
     while (active < 2) {
       const camZ = CAM_START - current;
       let best = null, bd = Infinity;
+      if (!entered) best = [...firstSet].find((it) => !it.state) || null;
+      if (best) { loadItem(best); continue; }
       for (const it of W.items) {
         if (it.state) continue;
         const d = camZ - it.z;
@@ -570,8 +661,6 @@
 
   /* ---------- 7. Écran d'entrée ---------- */
   const loaderEl = $("#loader");
-  const ringFg = $("#ringFg");
-  const pctEl = $("#loaderPct");
   const subEl = $("#loaderSub");
   let fontsReady = false, ready = false, entered = false, shownPct = 0;
   const t0 = performance.now();
@@ -588,46 +677,306 @@
     new Promise((r) => setTimeout(r, 4000))
   ]).then(() => { fontsReady = true; worlds.forEach(buildTitles); });
 
+  /* ----- Logo de chargement : il se matérialise comme les photos des univers
+     (coins de visée, puis dissolution lumineuse), au rythme du chargement ----- */
+  const logoCv = $("#loaderLogo"), logoCtx = logoCv.getContext("2d");
+  const LOGO = { ready: false, W: 0, H: 0, PAD: 50, base: null, idx: null, noise: null, out: null, lastP: -1 };
+  const lhash = (x, y) => { const v = Math.sin(x * 127.1 + y * 311.7) * 43758.5453; return v - Math.floor(v); };
+  const lnoise = (x, y) => {
+    const ix = Math.floor(x), iy = Math.floor(y); let fx = x - ix, fy = y - iy;
+    fx = fx * fx * (3 - 2 * fx); fy = fy * fy * (3 - 2 * fy);
+    const a = lhash(ix, iy), b = lhash(ix + 1, iy), c = lhash(ix, iy + 1), d = lhash(ix + 1, iy + 1);
+    return a + (b - a) * fx + (c - a) * fy + (a - b - c + d) * fx * fy;
+  };
+  function prepLogo() {
+    if (!logoImg.naturalWidth) return false;
+    const LW = 1600, LH = Math.round((LW * logoImg.naturalHeight) / logoImg.naturalWidth), P = LOGO.PAD;
+    LOGO.W = LW + P * 2; LOGO.H = LH + P * 2;
+    logoCv.width = LOGO.W; logoCv.height = LOGO.H;
+    const off = document.createElement("canvas"); off.width = LOGO.W; off.height = LOGO.H;
+    const octx = off.getContext("2d");
+    octx.drawImage(logoImg, P, P, LW, LH);
+    LOGO.base = octx.getImageData(0, 0, LOGO.W, LOGO.H).data;
+    const idx = [], noise = [];
+    for (let y = 0; y < LOGO.H; y++) for (let x = 0; x < LOGO.W; x++) {
+      const i = y * LOGO.W + x;
+      if (LOGO.base[i * 4 + 3] < 4) continue;
+      const u = (x - P) / LH, v = (y - P) / LH;
+      idx.push(i);
+      noise.push(lnoise(u * 2.2 + 3, v * 2.2 + 3) * 0.65 + lnoise(u * 9.5, v * 9.5) * 0.35);
+    }
+    LOGO.idx = idx; LOGO.noise = noise;
+    LOGO.out = logoCtx.createImageData(LOGO.W, LOGO.H);
+    LOGO.ready = true;
+    return true;
+  }
+  function drawLoaderLogo(p) {
+    if (!LOGO.ready && !prepLogo()) return;
+    if (Math.abs(p - LOGO.lastP) < 0.002) return;
+    LOGO.lastP = p;
+    const r = p * 1.25 - 0.12, base = LOGO.base, out = LOGO.out.data;
+    out.fill(0);
+    for (let k = 0; k < LOGO.idx.length; k++) {
+      const i = LOGO.idx[k] * 4, n = LOGO.noise[k];
+      const vis = smooth(n - 0.015, n + 0.015, r);
+      const e = r - n;
+      const edge = smooth(0, 0.03, e) * (1 - smooth(0.03, 0.11, e)) * (1 - p);
+      const a = base[i + 3] / 255;
+      /* partie pas encore apparue : un très léger fantôme ; bord de dissolution : lueur chaude */
+      const alpha = Math.max(vis, 0.05) * a;
+      out[i] = Math.min(255, base[i] * 0.88 + edge * 120);
+      out[i + 1] = Math.min(255, base[i + 1] * 0.88 + edge * 110);
+      out[i + 2] = Math.min(255, base[i + 2] * 0.88 + edge * 90);
+      out[i + 3] = Math.min(255, alpha * 255 + edge * 160 * a);
+    }
+    logoCtx.putImageData(LOGO.out, 0, 0);
+    /* coins de visée, comme autour des photos avant leur apparition */
+    const P = LOGO.PAD, L = 40, x0 = P * 0.35, y0 = P * 0.35, x1 = LOGO.W - P * 0.35, y1 = LOGO.H - P * 0.35;
+    logoCtx.strokeStyle = `rgba(235,231,224,${(0.75 * (1 - smooth(0.7, 1, p))).toFixed(3)})`;
+    logoCtx.lineWidth = 3;
+    logoCtx.beginPath();
+    logoCtx.moveTo(x0, y0 + L); logoCtx.lineTo(x0, y0); logoCtx.lineTo(x0 + L, y0);
+    logoCtx.moveTo(x1 - L, y0); logoCtx.lineTo(x1, y0); logoCtx.lineTo(x1, y0 + L);
+    logoCtx.moveTo(x0, y1 - L); logoCtx.lineTo(x0, y1); logoCtx.lineTo(x0 + L, y1);
+    logoCtx.moveTo(x1 - L, y1); logoCtx.lineTo(x1, y1); logoCtx.lineTo(x1, y1 - L);
+    logoCtx.stroke();
+  }
+
   function tickLoader() {
     const real = ((fontsReady ? 1 : 0) + firstDone) / (FIRST + 1);
-    const timeCap = Math.min(1, (performance.now() - t0) / 1800);
+    const timeCap = Math.min(1, (performance.now() - t0) / 2600);   /* au moins 2,6 s : le temps de voir le logo apparaître */
     shownPct = lerp(shownPct, Math.min(real, timeCap), 0.06);
     if (real >= 1 && timeCap >= 1 && shownPct > 0.995) shownPct = 1;
-    pctEl.textContent = pad(Math.round(shownPct * 100), 3);
-    ringFg.style.strokeDashoffset = 603.2 * (1 - shownPct);
+    drawLoaderLogo(shownPct);
     if (!ready && (shownPct >= 1 || performance.now() - t0 > 30000)) {
       ready = true;
-      loaderEl.classList.add("is-ready");
-      subEl.textContent = "Prêt";
+      /* 100 % : le logo complet, seul à l'écran un instant… */
+      drawLoaderLogo(1);
+      subEl.style.opacity = "0";
+      setTimeout(() => {
+        /* …puis il remonte et les univers arrivent */
+        loaderEl.classList.add("is-ready");
+        hub.showing = true;
+        /* le titre remonte (1,4 s) : on recale les images des univers juste en dessous une fois arrivé */
+        $(".loader__center").addEventListener("transitionend", layoutHub);
+        setTimeout(layoutHub, 1500);
+      }, 1100);
     }
   }
+  let enteredAt = 0;
   function enter(withSound) {
     if (entered || !ready) return;
     entered = true;
+    enteredAt = performance.now();
+    hub.group.visible = false;
+    hubLabels.style.display = "none";
+    W.group.visible = true;
     document.body.classList.add("is-entered");
     document.body.classList.remove("is-loading");
     if (withSound) setSound(true);
     target = 0;
   }
-  $("#enterSound").addEventListener("click", () => enter(true));
-  $("#enterSilent").addEventListener("click", () => enter(false));
+  /* ----- Écran de choix des univers, en 3D -----
+     Les univers sont de vraies photos 3D au bout d'un couloir : la caméra arrive de très loin,
+     avec les mêmes effets que dans les univers (vitesse, dissolution lumineuse, coins de visée,
+     reflets, poussière). Au clic, la caméra plonge dans l'image et on arrive dans l'univers. */
+  let wantSound = false;
+  $("#loaderSound").addEventListener("click", () => {
+    wantSound = !wantSound;
+    $("#loaderSound").setAttribute("aria-pressed", String(wantSound));
+    $("#loaderSoundLabel").textContent = wantSound ? "Son activé" : "Son désactivé";
+  });
+  const reduceMotion = matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const HUB_FAR = 46;
+  const hub = { group: new THREE.Group(), cards: [], fly: HUB_FAR, flyTarget: HUB_FAR, prevFly: HUB_FAR, vel: 0, camY: 0, dist: 8, started: false, dive: null, hover: -1, labelHover: -1, floorY: -2 };
+  const hubLabels = $("#hubLabels");
+  {
+    const st = STYLES.couloir, bg = new THREE.Color(st.bg);
+    worlds.forEach((w, i) => {
+      const u = {
+        uTex: { value: blank }, uLoaded: { value: 0 }, uReveal: { value: 0 }, uVel: { value: 0 },
+        uHover: { value: 0 }, uMouse: { value: new THREE.Vector2(0.5, 0.5) }, uTime,
+        uBg: { value: new THREE.Vector3(bg.r, bg.g, bg.b) }, uReflect: { value: 0 }, uDim: { value: 1 },
+        uMask: { value: 0 }, uFog: { value: new THREE.Vector2(st.fog[0], st.fog[1]) }
+      };
+      const common = { vertexShader: PHOTO_VERT, fragmentShader: PHOTO_FRAG, transparent: true, extensions: { derivatives: true } };
+      const mesh = new THREE.Mesh(geo, new THREE.ShaderMaterial({ ...common, uniforms: u }));
+      const refl = new THREE.Mesh(geo, new THREE.ShaderMaterial({ ...common, uniforms: { ...u, uReflect: { value: 1 } }, depthWrite: false, side: THREE.DoubleSide }));
+      mesh.userData.hubIndex = i;
+      hub.group.add(mesh, refl);
+      const label = document.createElement("button");
+      label.className = "hub__label";
+      label.dataset.cursor = "Entrer";
+      label.innerHTML = `<span class="hub__num">${ROMAN[i]} — ${w.accroche}</span><span class="hub__name">${w.nom}</span><span class="hub__sub">${pad(w.items.length)} ${w.ecrin ? "œuvres" : "photographies"}</span>`;
+      label.addEventListener("click", () => chooseWorld(w));
+      label.addEventListener("mouseenter", () => { hub.labelHover = i; });
+      label.addEventListener("mouseleave", () => { hub.labelHover = -1; });
+      hubLabels.appendChild(label);
+      hub.cards.push({ w, i, mesh, refl, u, label, ratio: 1.5, has: false, revealT: 0, x: 0, y: 0, z: 0, h: 2, wd: 3, rot: 0, off: i * 8 });
+    });
+    /* poussière lumineuse, comme dans les univers */
+    const N = isTouch ? 900 : 2000;
+    const pos = new Float32Array(N * 3), seed = new Float32Array(N);
+    for (let i = 0; i < N; i++) {
+      pos[i * 3] = (Math.random() - 0.5) * 18;
+      pos[i * 3 + 1] = -3 + Math.random() * 8;
+      pos[i * 3 + 2] = lerp(70, -30, Math.random());
+      seed[i] = Math.random();
+    }
+    const g = new THREE.BufferGeometry();
+    g.setAttribute("position", new THREE.BufferAttribute(pos, 3));
+    g.setAttribute("aSeed", new THREE.BufferAttribute(seed, 1));
+    hub.group.add(new THREE.Points(g, new THREE.ShaderMaterial({
+      uniforms: { uTime, uPR: { value: PR }, uColor: { value: new THREE.Vector3(...st.dust) } },
+      vertexShader: `
+        uniform float uTime; uniform float uPR; attribute float aSeed; varying float vA;
+        void main(){
+          vec3 p = position;
+          p.y += sin(uTime * 0.2 + aSeed * 6.283) * 0.18;
+          p.x += cos(uTime * 0.13 + aSeed * 12.0) * 0.14;
+          vec4 mv = modelViewMatrix * vec4(p, 1.0);
+          gl_Position = projectionMatrix * mv;
+          float d = -mv.z;
+          gl_PointSize = (1.0 + aSeed * 2.4) * uPR * (12.0 / max(d, 0.5));
+          vA = (0.3 + 0.7 * fract(aSeed * 7.31)) * (1.0 - smoothstep(10.0, 30.0, d)) * smoothstep(0.3, 2.0, d)
+             * (0.55 + 0.45 * sin(uTime * 1.3 + aSeed * 40.0));
+        }`,
+      fragmentShader: `
+        uniform vec3 uColor; varying float vA;
+        void main(){ float r = length(gl_PointCoord - 0.5); gl_FragColor = vec4(uColor, smoothstep(0.5, 0.0, r) * vA * 0.6); }`,
+      transparent: true, depthWrite: false, blending: THREE.AdditiveBlending
+    })));
+    /* lignes de fuite au sol */
+    const v = [];
+    [-4.2, -1.15, 1.15, 4.2].forEach((x) => v.push(x, 0, 70, x, 0, -40));
+    for (let zz = 70; zz > -40; zz -= 2.2) v.push(-1.15, 0, zz, -0.95, 0, zz, 0.95, 0, zz, 1.15, 0, zz);
+    const lg = new THREE.BufferGeometry();
+    lg.setAttribute("position", new THREE.Float32BufferAttribute(v, 3));
+    hub.lines = new THREE.LineSegments(lg, new THREE.LineBasicMaterial({ color: 0x55534f, transparent: true, opacity: 0.55 }));
+    hub.group.add(hub.lines);
+    scene.add(hub.group);
+    W.group.visible = false;
+  }
+  /* place les images des univers (une ligne sur écran large, en colonne sur téléphone)
+     et règle la caméra pour qu'elles tiennent sous le titre */
+  function layoutHub() {
+    const narrow = innerWidth / innerHeight < 1;
+    const n = hub.cards.length, perRow = narrow ? 1 : Math.min(n, 3), rows = Math.ceil(n / perRow);
+    const H = narrow ? 1.5 : 2.1, GAPX = 0.9, LBL = H * (narrow ? 1.05 : 0.6), GAPY = narrow ? 0.45 : 0.3;
+    hub.cards.forEach((c) => {
+      let h = H, wd = h * c.ratio;
+      const maxW = narrow ? 2.6 : 3.3;
+      if (wd > maxW) { wd = maxW; h = wd / c.ratio; }
+      c.h = h; c.wd = wd;
+    });
+    const rowH = H + LBL + GAPY, boxH = rows * rowH - GAPY;
+    let boxW = 0;
+    for (let r = 0; r < rows; r++) {
+      const row = hub.cards.slice(r * perRow, r * perRow + perRow);
+      const rw = row.reduce((sum, c) => sum + c.wd, 0) + GAPX * (row.length - 1);
+      boxW = Math.max(boxW, rw);
+      let x = -rw / 2;
+      row.forEach((c) => {
+        c.x = x + c.wd / 2; x += c.wd + GAPX;
+        c.y = boxH / 2 - r * rowH - H / 2;
+        c.rot = narrow || Math.abs(c.x) < 0.1 ? 0 : -Math.sign(c.x) * 0.12;
+      });
+    }
+    hub.floorY = -boxH / 2 - 0.15;
+    hub.lines.position.y = hub.floorY;
+    hub.cards.forEach((c) => {
+      c.mesh.position.set(c.x, c.y, c.z); c.mesh.rotation.set(0, c.rot, 0); c.mesh.scale.set(c.wd, c.h, 1);
+      c.refl.visible = rows === 1;
+      c.refl.position.set(c.x, 2 * hub.floorY - c.y, c.z); c.refl.rotation.set(0, c.rot, 0); c.refl.scale.set(c.wd, -c.h, 1);
+    });
+    /* zone libre sous le titre (mesurée) jusqu'à 95 % de la hauteur de l'écran */
+    const ui = $(".loader__enter"), uiBottom = ui ? ui.getBoundingClientRect().bottom : innerHeight * 0.36;
+    const tf = Math.tan(THREE.MathUtils.degToRad(camera.fov) / 2), TOP = clamp(uiBottom / innerHeight + 0.04, 0.3, 0.6), BOT = 0.93;   /* 0.93 : laisse la place au copyright */
+    hub.dist = Math.max(boxH / ((BOT - TOP) * 2 * tf), boxW / (0.86 * 2 * tf * camera.aspect));
+    hub.camY = ((TOP + BOT) / 2 - 0.5) * 2 * hub.dist * tf;
+  }
+  function pickHub(x, y) {
+    ndc.set((x / innerWidth) * 2 - 1, -(y / innerHeight) * 2 + 1);
+    raycaster.setFromCamera(ndc, camera);
+    const hits = raycaster.intersectObjects(hub.cards.map((c) => c.mesh), false);
+    for (const h of hits) { const c = hub.cards[h.object.userData.hubIndex]; if (c.u.uReveal.value > 0.3) return { c, uv: h.uv }; }
+    return null;
+  }
+  /* clic sur un univers : la caméra plonge dans l'image, puis téléportation dans l'univers */
+  function chooseWorld(w) {
+    if (entered || !hub.showing || hub.dive) return;
+    if (wantSound) setSound(true);
+    hub.dive = { c: hub.cards.find((c) => c.w === w), t: 0 };
+    hubLabels.classList.add("is-leaving");
+    loaderEl.classList.add("is-diving");
+    chime();
+  }
+  function finishChoose() {
+    const w = hub.dive.c.w;
+    hub.dive = null;   /* la plongée est finie : l'écran de choix s'arrête (sinon il relancerait l'arrivée sans fin) */
+    switchWorld(w);
+    enter(false);
+    mode = "warp";
+    document.body.classList.add("is-warp");
+    Object.assign(warp, { active: true, t: 0.95, to: w, switched: true, fx: 1 });
+  }
+  const hubProj = new THREE.Vector3();
+  function updateHub(dt, f) {
+    if (hub.showing && !hub.started) { hub.started = true; hub.flyTarget = 0; }
+    hub.fly = lerp(hub.fly, hub.flyTarget, f(reduceMotion ? 0.2 : 0.03));
+    const v = (hub.prevFly - hub.fly) / Math.max(dt * 60, 0.001);
+    hub.prevFly = hub.fly;
+    hub.vel = lerp(hub.vel, clamp(v / 0.5, -1, 1), f(0.15));
+    const progress = 1 - hub.fly / HUB_FAR;
+    const hoverI = hub.dive ? -1 : hub.labelHover >= 0 ? hub.labelHover : hub.hover;
+    hub.cards.forEach((c) => {
+      /* les univers arrivent l'un après l'autre : chacun part plus loin, puis se met en ligne */
+      c.z = -c.off * (1 - smooth(0.35, 1, progress));
+      c.mesh.position.z = c.refl.position.z = c.z;
+      if (!c.has) {
+        const it = c.w.items[0];
+        if (it && it.lowTex) {
+          c.u.uTex.value = it.lowTex; c.has = true;
+          if (Math.abs(it.ratio - c.ratio) > 0.01) { c.ratio = it.ratio; layoutHub(); }
+        }
+      }
+      const u = c.u;
+      u.uLoaded.value = lerp(u.uLoaded.value, c.has ? 1 : 0, f(0.08));
+      if (c.has && camera.position.z - c.z < 24) c.revealT = 1;
+      if (c.revealT) u.uReveal.value = Math.min(1, u.uReveal.value + dt * 0.55);
+      u.uVel.value = hub.vel * 0.6 * motion;
+      u.uHover.value = lerp(u.uHover.value, c.i === hoverI ? 1 : 0, f(0.08));
+      u.uDim.value = lerp(u.uDim.value, hub.dive && hub.dive.c !== c ? 0.15 : 1, f(0.08));
+      /* nom de l'univers sous l'image */
+      hubProj.set(c.x, c.y - c.h / 2 - 0.12, c.z).project(camera);
+      const sx = ((hubProj.x + 1) / 2) * innerWidth, sy = ((1 - hubProj.y) / 2) * innerHeight;
+      const op = smooth(0.6, 1, u.uReveal.value) * smooth(0.85, 1, progress);
+      c.label.style.transform = `translate3d(${sx.toFixed(1)}px, ${sy.toFixed(1)}px, 0) translate(-50%, 0)`;
+      c.label.style.opacity = op.toFixed(3);
+      c.label.style.pointerEvents = op > 0.5 ? "auto" : "none";
+      c.label.classList.toggle("is-hover", c.i === hoverI);
+    });
+    if (hub.dive) {
+      hub.dive.t += dt;
+      if (hub.dive.t > 1.05) finishChoose();
+    }
+  }
 
-  /* ---------- 8. Son (bande son personnelle ou ambiance générée) ---------- */
+  /* ---------- 8. Son : une musique par univers (fondu enchaîné), sinon ambiance générée ---------- */
   let audio = null, soundOn = false;
-  const MUSIC_URL = typeof MUSIQUE !== "undefined" && MUSIQUE ? encodeURI(MUSIQUE) : "";
+  const DEFAULT_MUSIC = typeof MUSIQUE !== "undefined" && MUSIQUE ? MUSIQUE : "";
+  const musicOf = (w) => (w.cfg && w.cfg.musique) || DEFAULT_MUSIC;
   function startSynth(a) {
-    if (a.synth) return;
-    a.synth = true;
-    const { ctx, filter } = a;
-    filter.frequency.value = 520;
+    if (a.synthStarted) return;
+    a.synthStarted = true;
+    const { ctx, synthGain } = a;
     [55, 82.41, 110, 164.81, 220.5, 329.6].forEach((f, i) => {
       const o = ctx.createOscillator(); o.type = i % 2 ? "sine" : "triangle"; o.frequency.value = f; o.detune.value = (Math.random() - 0.5) * 10;
       const g = ctx.createGain(); g.gain.value = 0.16 / (i + 1);
       const l = ctx.createOscillator(); l.frequency.value = 0.04 + i * 0.027;
       const lg = ctx.createGain(); lg.gain.value = 0.07 / (i + 1);
-      l.connect(lg); lg.connect(g.gain); o.connect(g); g.connect(filter); o.start(); l.start();
+      l.connect(lg); lg.connect(g.gain); o.connect(g); g.connect(synthGain); o.start(); l.start();
     });
-    if (soundOn) a.master.gain.setTargetAtTime(0.32, ctx.currentTime, 1.2);
   }
   function buildAudio() {
     const AC = window.AudioContext || window.webkitAudioContext;
@@ -636,6 +985,7 @@
     const master = ctx.createGain(); master.gain.value = 0; master.connect(ctx.destination);
     const filter = ctx.createBiquadFilter(); filter.type = "lowpass"; filter.frequency.value = 18000; filter.Q.value = 0.6;
     filter.connect(master);
+    const synthGain = ctx.createGain(); synthGain.gain.value = 0; synthGain.connect(filter);
     const buf = ctx.createBuffer(1, ctx.sampleRate * 2, ctx.sampleRate);
     const data = buf.getChannelData(0);
     for (let i = 0; i < data.length; i++) data[i] = Math.random() * 2 - 1;
@@ -643,17 +993,61 @@
     const nf = ctx.createBiquadFilter(); nf.type = "bandpass"; nf.frequency.value = 500; nf.Q.value = 0.7;
     const ng = ctx.createGain(); ng.gain.value = 0;
     noise.connect(nf); nf.connect(ng); ng.connect(master); noise.start();
-    const a = { ctx, master, filter, nf, ng, synth: false, el: null };
-    if (MUSIC_URL) {
-      const el = new Audio();
-      el.loop = true;
-      el.preload = "auto";
-      el.src = MUSIC_URL;
-      ctx.createMediaElementSource(el).connect(filter);
-      el.addEventListener("error", () => { a.el = null; startSynth(a); }, { once: true });
-      a.el = el;
-    } else startSynth(a);
-    return a;
+    return { ctx, master, filter, nf, ng, synthGain, tracks: new Map(), usingSynth: false, synthStarted: false };
+  }
+  /* la piste musicale d'un univers (créée une seule fois, partagée si deux univers ont la même) */
+  /* « musique » peut être un seul fichier ou une liste : les morceaux s'enchaînent, puis la liste recommence */
+  function trackFor(w) {
+    const list = [].concat(musicOf(w) || []).filter(Boolean);
+    if (!list.length || !audio) return null;
+    const key = list.join("|");
+    if (audio.tracks.has(key)) return audio.tracks.get(key);
+    const el = new Audio();
+    el.loop = list.length === 1;
+    el.preload = "auto";
+    el.src = encodeURI(list[0]);
+    const g = audio.ctx.createGain(); g.gain.value = 0;
+    audio.ctx.createMediaElementSource(el).connect(g);
+    g.connect(audio.filter);
+    const t = { el, g, ok: true, stop: null, list, i: 0, fails: 0 };
+    const playing = () => soundOn && t === trackFor(W) && t.ok;
+    const next = () => {
+      t.i = (t.i + 1) % list.length;
+      el.src = encodeURI(list[t.i]);
+      if (playing()) el.play().catch(() => {});
+    };
+    /* morceau fini : on passe au suivant */
+    el.addEventListener("ended", next);
+    /* fichier introuvable : on le saute ; si aucun ne fonctionne, ambiance générée */
+    el.addEventListener("error", () => {
+      t.fails++;
+      if (t.fails >= list.length) { t.ok = false; applyWorldAudio(); } else next();
+    });
+    el.addEventListener("playing", () => { t.fails = 0; });
+    audio.tracks.set(key, t);
+    return t;
+  }
+  /* fait entendre la musique de l'univers en cours, en fondu ; les autres s'éteignent */
+  function applyWorldAudio() {
+    if (!audio) return;
+    const now = audio.ctx.currentTime;
+    const cur = trackFor(W);
+    const useTrack = !!(cur && cur.ok);
+    audio.usingSynth = !useTrack;
+    if (!useTrack) startSynth(audio);
+    audio.synthGain.gain.cancelScheduledValues(now);
+    audio.synthGain.gain.setTargetAtTime(soundOn && !useTrack ? 0.32 : 0, now, 1.0);
+    for (const t of audio.tracks.values()) {
+      const on = soundOn && t === cur && t.ok;
+      t.g.gain.cancelScheduledValues(now);
+      t.g.gain.setTargetAtTime(on ? 0.85 : 0, now, on ? 1.2 : 0.5);
+      clearTimeout(t.stop);
+      if (on) {
+        if (t.el.paused) t.el.play().catch(() => { t.ok = false; applyWorldAudio(); });
+      } else if (!t.el.paused) {
+        t.stop = setTimeout(() => { if (!(soundOn && t === trackFor(W) && t.ok)) t.el.pause(); }, 2500);
+      }
+    }
   }
   function setSound(on) {
     soundOn = on;
@@ -663,14 +1057,9 @@
     if (!audio) return;
     const now = audio.ctx.currentTime;
     audio.master.gain.cancelScheduledValues(now);
-    if (on) {
-      audio.ctx.resume();
-      if (audio.el) audio.el.play().catch(() => { audio.el = null; startSynth(audio); });
-      audio.master.gain.setTargetAtTime(audio.synth ? 0.32 : 0.85, now, 1.2);
-    } else {
-      audio.master.gain.setTargetAtTime(0, now, 0.3);
-      if (audio.el) setTimeout(() => { if (!soundOn && audio.el) audio.el.pause(); }, 1500);
-    }
+    if (on) audio.ctx.resume();
+    audio.master.gain.setTargetAtTime(on ? 1 : 0, now, on ? 0.6 : 0.3);
+    applyWorldAudio();
   }
   function chime() {
     if (!audio || !soundOn) return;
@@ -817,7 +1206,7 @@
     }
     if (touchY === null) return;
     const y = e.touches[0].clientY;
-    addScroll((touchY - y) * 0.03);
+    addScroll((y - touchY) * 0.03);   /* glisser le doigt vers le bas = avancer */
     touchY = y;
   }, { passive: true });
   addEventListener("touchend", (e) => {
@@ -886,7 +1275,12 @@
     return null;
   }
   $("#gl").addEventListener("click", (e) => {
-    if (!entered) return;
+    if (!entered) {
+      /* écran de choix : un clic (ou un toucher) sur une image fait entrer dans son univers */
+      const hh = ready ? pickHub(e.clientX, e.clientY) : null;
+      if (hh) chooseWorld(hh.c.w);
+      return;
+    }
     if (mode === "focus") {
       /* sur téléphone, les gestes sont gérés plus haut */
       if (performance.now() - lastTouch < 800) return;
@@ -1088,6 +1482,7 @@
     buildIndex();
     updateAboutNext();
     layoutWorld(W);
+    applyWorldAudio();   /* la musique change avec l'univers (fondu) */
   }
 
   /* Rail des chapitres */
@@ -1115,11 +1510,37 @@
 
   $("#btnIndex").addEventListener("click", () => (mode === "index" ? closeIndex() : openIndex()));
   $("#indexClose").addEventListener("click", closeIndex);
-  $("#btnWorlds").addEventListener("click", () => (mode === "worlds" ? closeWorlds() : openWorlds()));
   $("#worldsClose").addEventListener("click", closeWorlds);
   const leaveOverlays = () => { if (mode === "index") closeIndex(); if (mode === "worlds") closeWorlds(); if (mode === "focus") closeFocus(); };
+
+  /* Bouton « Univers » : retour à l'écran de choix du début (téléportation, puis nouvelle arrivée) */
+  let hubReturn = null;
+  function goToHub() {
+    if (!entered || mode === "warp" || hubReturn) return;
+    leaveOverlays();
+    mode = "warp";
+    document.body.classList.add("is-warp");
+    hubReturn = { t: 0 };
+    whoosh();
+  }
+  function resetHub() {
+    entered = false;
+    document.body.classList.remove("is-entered", "is-focus", "is-index", "is-about", "is-zoom");
+    loaderEl.classList.remove("is-diving");
+    W.group.visible = false;
+    hub.group.visible = true;
+    hubLabels.style.display = "";
+    hubLabels.classList.remove("is-leaving");
+    Object.assign(hub, { fly: HUB_FAR, prevFly: HUB_FAR, flyTarget: 0, vel: 0, dive: null, hover: -1, labelHover: -1 });
+    hub.cards.forEach((c) => { c.revealT = 0; c.u.uReveal.value = 0; c.label.style.opacity = "0"; });
+    target = current = prevCurrent = -FLY_IN;
+    layoutHub();
+    camera.position.set(0, hub.camY, hub.dist + HUB_FAR);
+  }
+  $("#btnWorlds").addEventListener("click", goToHub);
   $("#btnAbout").addEventListener("click", () => { if (mode === "warp") return; leaveOverlays(); target = W.MAX_S; });
-  $("#brand").addEventListener("click", (e) => { e.preventDefault(); if (mode === "warp") return; leaveOverlays(); target = 0; });
+  /* le nom en haut à gauche ramène à l'accueil (écran de choix des univers), comme le bouton « Univers » */
+  $("#brand").addEventListener("click", (e) => { e.preventDefault(); goToHub(); });
   $("#restart").addEventListener("click", () => { target = 0; });
 
   /* Curseur */
@@ -1155,6 +1576,9 @@
     uTime.value += dt;
 
     if (!ready) tickLoader();
+    /* écran de choix des univers (en 3D), jusqu'à l'entrée dans un univers */
+    const inHub = !entered || !!hub.dive;
+    if (inHub) updateHub(dt, f);
     pump();
 
     /* téléportation */
@@ -1175,7 +1599,21 @@
         }
       }
     }
-    postMat.uniforms.uWarp.value = warp.fx * motion;
+    const diveFx = hub.dive ? Math.pow(clamp(hub.dive.t / 1.05, 0, 1), 2) : 0;
+    /* retour à l'écran de choix : on accélère, puis au plus fort de l'effet on y bascule */
+    let backFx = 0;
+    if (hubReturn) {
+      hubReturn.t += dt;
+      const k = clamp(hubReturn.t / 0.95, 0, 1);
+      backFx = k * k;
+      target = Math.min(W.MAX_S + 30, target + dt * 40 * k);
+      if (hubReturn.t >= 0.95) {
+        hubReturn = null;
+        resetHub();
+        Object.assign(warp, { active: true, t: 0.95, to: W, switched: true, fx: 1 });
+      }
+    }
+    postMat.uniforms.uWarp.value = Math.max(warp.fx, diveFx, backFx) * motion;
 
     /* déplacement */
     current = lerp(current, target, f(entered ? 0.065 : 0.02));
@@ -1183,12 +1621,23 @@
     prevCurrent = current;
     velN = lerp(velN, clamp(vel / 0.5, -1, 1), f(0.15));
     speedFx = Math.abs(velN) * motion;
+    if (!entered) speedFx = Math.abs(hub.vel) * motion;
     const camZ = CAM_START - current;
 
     if (pendingFocus && Math.abs(current - target) < 0.2) { openFocus(pendingFocus); pendingFocus = null; }
 
     /* caméra */
-    if (mode === "focus" && focusItem) {
+    if (inHub) {
+      if (hub.dive) {
+        /* plongée vers l'univers choisi */
+        const c = hub.dive.c;
+        camTargetPos.set(c.x, c.y, c.z + 0.4);
+      } else {
+        camTargetPos.set(mouse.nx * 0.3, hub.camY + mouse.ny * 0.12, hub.dist + hub.fly);
+      }
+      euler.set(mouse.ny * 0.03, -mouse.nx * 0.05, 0);
+      camTargetQuat.setFromEuler(euler);
+    } else if (mode === "focus" && focusItem) {
       const m = focusItem.mesh;
       zoom.k = lerp(zoom.k, zoom.tk, f(0.22));
       zoom.x = lerp(zoom.x, zoom.tx, f(0.3));
@@ -1200,8 +1649,10 @@
       camTargetPos.y += zoom.y - (focusItem.h3 * 0.08) / zoom.k;
       camTargetQuat.copy(m.quaternion);
     } else {
-      camTargetPos.set(mouse.nx * 0.35, mouse.ny * 0.16, camZ);
-      euler.set(mouse.ny * 0.045, -mouse.nx * 0.075, -velN * 0.02 * motion);
+      /* le relief suit la souris, sauf en arrivant au bout : l'épilogue doit être pile de face */
+      const par = 1 - smooth(W.MAX_S - 4, W.MAX_S - 0.4, current);
+      camTargetPos.set(mouse.nx * 0.35 * par, mouse.ny * 0.16 * par, camZ);
+      euler.set(mouse.ny * 0.045 * par, -mouse.nx * 0.075 * par, -velN * 0.02 * motion);
       camTargetQuat.setFromEuler(euler);
     }
     const ck = mode === "focus" ? f(zoom.tk > 1.01 ? 0.25 : 0.08) : f(0.14);
@@ -1211,6 +1662,11 @@
     /* survol */
     let hit = null;
     if (hasMouse && entered && mode === "travel" && !domHover) hit = pick(mouse.x, mouse.y);
+    hub.hover = -1;
+    if (hasMouse && inHub && ready && !hub.dive && !domHover) {
+      const hh = pickHub(mouse.x, mouse.y);
+      if (hh) { hub.hover = hh.c.i; hh.c.u.uMouse.value.lerp(hh.uv, f(0.2)); }
+    }
     hovered = hit ? hit.it : null;
     if (hit) hit.it.u.uMouse.value.lerp(hit.uv, f(0.2));
 
@@ -1249,7 +1705,8 @@
     }
 
     /* titres flottants */
-    const atEnd = entered && mode === "travel" && current > W.MAX_S - 0.6;
+    /* le vrai texte prend le relais quand la caméra est presque arrivée (panneau 3D à la même taille) */
+    const atEnd = entered && mode === "travel" && current > W.MAX_S - 0.2;
     for (const m of W.titleMeshes) {
       const d = camera.position.z - m.userData.z;
       let op = m.userData.epi
@@ -1257,6 +1714,7 @@
         : smooth(0.6, 4, d) * (1 - smooth(16, 30, d));
       if (mode === "focus") op *= 0.1;
       m.material.opacity = lerp(m.material.opacity, op, f(m.userData.epi && atEnd ? 0.05 : 0.2));
+      m.visible = m.material.opacity > 0.002;
     }
 
     /* interface */
@@ -1284,10 +1742,13 @@
       cur.x = lerp(cur.x, mouse.x, f(0.25));
       cur.y = lerp(cur.y, mouse.y, f(0.25));
       cursor.style.transform = `translate3d(${cur.x}px, ${cur.y}px, 0)`;
-      const label = hovered ? "Ouvrir"
+      /* sur le menu du haut, le curseur reste discret : c'est l'élément lui-même qui grossit et s'illumine */
+      const onMenu = !!(domHover && domHover.closest && domHover.closest(".menu"));
+      const label = !entered && hub.hover >= 0 ? "Entrer" : hovered ? "Ouvrir"
+        : onMenu ? ""
         : mode === "focus" && !domHover ? (zoom.tk > 1.01 ? (drag ? "" : "Glisser") : "Revenir")
         : domHover ? domHover.dataset.cursor || "" : "";
-      cursor.classList.toggle("is-hover", !!(hovered || domHover));
+      cursor.classList.toggle("is-hover", !onMenu && !!(hovered || domHover || (!entered && hub.hover >= 0)));
       if (cursorLabel.textContent !== label) cursorLabel.textContent = label;
       if (prev.on) {
         prev.x = lerp(prev.x, mouse.x + 40, f(0.12));
@@ -1299,8 +1760,8 @@
     /* son */
     if (audio && soundOn) {
       const ta = audio.ctx.currentTime;
-      const fq = audio.synth ? 480 + speedFx * 2600 : mode === "focus" || mode === "index" || mode === "worlds" ? 1800 : 18000;
-      audio.filter.frequency.setTargetAtTime(fq, ta, audio.synth ? 0.15 : 0.6);
+      const fq = audio.usingSynth ? 480 + speedFx * 2600 : mode === "focus" || mode === "index" || mode === "worlds" ? 1800 : 18000;
+      audio.filter.frequency.setTargetAtTime(fq, ta, audio.usingSynth ? 0.15 : 0.6);
       if (!warp.active) {
         audio.ng.gain.setTargetAtTime(speedFx * 0.22, ta, 0.12);
         audio.nf.frequency.setTargetAtTime(400 + speedFx * 1800, ta, 0.15);
@@ -1324,7 +1785,12 @@
     rt.setSize(innerWidth * PR, innerHeight * PR);
     postMat.uniforms.uRes.value.set(innerWidth * PR, innerHeight * PR);
     worlds.forEach(layoutWorld);
+    layoutHub();
+    /* l'épilogue 3D recopie la mise en page de l'écran : on le redessine quand la taille change */
+    clearTimeout(epiTimer);
+    epiTimer = setTimeout(() => { if (fontsReady) worlds.forEach(buildEpilogue); }, 300);
   }
+  let epiTimer = null;
   addEventListener("resize", resize);
   buildRail();
   buildIndex();
@@ -1334,7 +1800,7 @@
 
   /* Petit accès pour les tests automatiques */
   window.__perspectives = {
-    enter: () => { ready = true; enter(false); },
+    enter: () => { ready = true; hub.showing = true; enter(false); },
     go: (s) => { target = clamp(s, 0, W.MAX_S); },
     jump: (s) => { target = current = prevCurrent = clamp(s, 0, W.MAX_S); camera.position.set(0, 0, CAM_START - current); },
     focus: (i) => openFocus(W.items[i]),
@@ -1343,7 +1809,7 @@
     teleport: (i) => teleport(worlds[i]),
     world: (i) => { switchWorld(worlds[i]); },
     zoomInfo: () => ({ k: +zoom.k.toFixed(2), tk: +zoom.tk.toFixed(2), x: +zoom.tx.toFixed(3), y: +zoom.ty.toFixed(3), mode }),
-    info: () => ({ world: W.nom, MAX_S: W.MAX_S, current, mode, loaded: doneCount, total: totalCount, errors: worlds.flatMap((w) => w.items.filter((i) => i.state === "error").map((i) => i.url)) }),
+    info: () => ({ world: W.nom, MAX_S: W.MAX_S, current, target, mode, entered, loaded: doneCount, total: totalCount, errors: worlds.flatMap((w) => w.items.filter((i) => i.state === "error").map((i) => i.url)) }),
     get items() { return W.items; },
     get chapters() { return W.chapters; }
   };

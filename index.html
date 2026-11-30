@@ -3,8 +3,8 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <title>Perspectives — Benjamin Hoffelé, photographe</title>
-  <meta name="description" content="Perspectives : une traversée immersive dans les photographies de Benjamin Hoffelé.">
+  <title>Benjamin Hoffelé — Photographe</title>
+  <meta name="description" content="Benjamin Hoffelé, photographe : une traversée immersive en 3D dans ses paysages urbains et ses mises en valeur d'objets d'art.">
   <link rel="icon" href="data:,">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -19,21 +19,22 @@
   <!-- ===== Écran d'entrée (au centre) ===== -->
   <div class="loader" id="loader">
     <div class="loader__center">
-      <div class="loader__ring">
-        <svg viewBox="0 0 200 200" aria-hidden="true">
-          <circle cx="100" cy="100" r="96" class="ring-bg"/>
-          <circle cx="100" cy="100" r="96" class="ring-fg" id="ringFg"/>
-        </svg>
-        <div class="loader__pct"><span id="loaderPct">000</span></div>
-      </div>
-      <h1 class="loader__name"><img class="loader__logo" src="images/SIGNATURE%20Blanc.png" alt="Benjamin Hoffelé — Photographe"></h1>
+      <!-- le logo se matérialise au rythme du chargement (dessiné par js/main.js) -->
+      <h1 class="loader__name">
+        <canvas class="loader__logo-cv" id="loaderLogo" role="img" aria-label="Benjamin Hoffelé — Photographe"></canvas>
+      </h1>
       <p class="loader__sub" id="loaderSub">Préparation de la traversée</p>
       <div class="loader__enter" id="loaderEnter">
-        <button class="enter" id="enterSound" data-cursor="Entrer"><span>Entrer avec le son</span></button>
-        <button class="enter enter--ghost" id="enterSilent" data-cursor="Entrer"><span>Entrer en silence</span></button>
+        <p class="loader__choose">Choisissez votre univers</p>
+        <button class="loader__sound sound" id="loaderSound" aria-pressed="false" data-cursor="Son">
+          <span class="sound__bars"><i></i><i></i><i></i><i></i></span><span id="loaderSoundLabel">Son désactivé</span>
+        </button>
       </div>
     </div>
-    <p class="loader__foot">Perspectives — une traversée photographique</p>
+    <p class="loader__foot">Une traversée photographique</p>
+    <p class="loader__copy">© <span id="copyYear">2026</span> Benjamin Hoffelé — tous droits réservés</p>
+    <!-- noms des univers, placés sous les images 3D -->
+    <div class="hub__labels" id="hubLabels"></div>
   </div>
 
   <!-- ===== Message si le site n'est pas lancé correctement ===== -->
@@ -47,7 +48,7 @@
 
   <!-- ===== Interface (tableau de bord) ===== -->
   <header class="hud hud-top">
-    <a href="#" class="brand" id="brand" data-cursor="Début">
+    <a href="#" class="brand" id="brand" data-cursor="Accueil">
       <span class="brand__name">Benjamin Hoffelé</span>
       <span class="brand__role">Photographe</span>
     </a>
@@ -68,7 +69,7 @@
   <footer class="hud hud-bottom">
     <div class="now">
       <span class="now__chapter" id="nowChapter">Prologue</span>
-      <span class="now__title" id="nowTitle">Perspectives</span>
+      <span class="now__title" id="nowTitle">Paysages urbains</span>
     </div>
     <div class="hint" id="hint"><i></i><span>Faites défiler pour avancer</span></div>
     <div class="coords">
@@ -129,7 +130,7 @@
         <a class="about__tel" data-contact="tel" data-cursor="Appeler"></a>
         <div class="about__links">
           <a href="https://www.instagram.com/benjamin.hoffele.photographe/" target="_blank" rel="noopener" data-cursor="Ouvrir">Instagram — Photographie</a>
-          <a href="https://www.instagram.com/subrosa.studio.art.ben.hoffele/" target="_blank" rel="noopener" data-cursor="Ouvrir">Instagram — Sub Rosa Studio</a>
+          <a href="https://www.instagram.com/subrosa.studio.art.ben.hoffele/" target="_blank" rel="noopener" data-cursor="Ouvrir">Instagram — Subrosa Studio</a>
         </div>
       </div>
       <div class="about__actions">

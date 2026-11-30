@@ -1,5 +1,5 @@
 /* =========================================================
-   PERSPECTIVES — style général
+   BENJAMIN HOFFELÉ — style général
    ========================================================= */
 :root {
   --bg: #0a0a0b;
@@ -64,11 +64,22 @@ body.is-entered .loader { opacity: 0; visibility: hidden; }
 .loader__logo { display: block; width: clamp(240px, 24vw, 560px); height: auto; }
 .loader__sub { margin-top: 14px; color: var(--mute); min-height: 1em; }
 .loader__enter {
-  margin-top: 48px; display: flex; gap: 18px; flex-wrap: wrap; justify-content: center;
+  margin-top: 40px; display: flex; flex-direction: column; align-items: center; gap: 26px;
   opacity: 0; transform: translateY(12px); pointer-events: none;
   transition: opacity 1.2s var(--ease-out), transform 1.2s var(--ease-out);
 }
 .loader.is-ready .loader__enter { opacity: 1; transform: none; pointer-events: auto; }
+/* une fois prêt, l'anneau se fait plus discret pour laisser la place aux univers */
+.loader__ring { transition: width 1.2s var(--ease); }
+.loader.is-ready .loader__ring { width: clamp(96px, 7vw, 150px); }
+.loader.is-ready .loader__pct { font-size: clamp(18px, 1.4vw, 26px); transition: font-size 1.2s var(--ease); }
+.loader.is-ready .loader__sub { display: none; }
+.loader.is-ready .loader__name { margin-top: 28px; }
+.loader__choose { font-family: var(--mono); font-size: 11px; letter-spacing: .24em; text-transform: uppercase; color: var(--mute); }
+.loader__center { position: relative; z-index: 1; }
+.loader__sound { font-family: var(--mono); font-size: 11px; letter-spacing: .22em; text-transform: uppercase; color: var(--mute); display: inline-flex; align-items: center; gap: 10px; transition: color .3s; }
+.loader__sound[aria-pressed="true"] { color: var(--ink); }
+}
 .enter {
   position: relative; overflow: hidden;
   padding: 16px 34px; border: 1px solid rgba(235, 231, 224, 0.5); border-radius: 100px;
@@ -113,19 +124,24 @@ body.is-warp .hud-bottom, body.is-warp .hud-rail { opacity: 0; transition-delay:
 .hud a, .hud button { pointer-events: auto; }
 
 .hud-top {
-  top: 0; left: 0; right: 0; padding: var(--pad);
+  top: 0; left: 0; right: 0; padding: var(--pad); z-index: 13;   /* au-dessus de l'« À propos » */
   display: flex; justify-content: space-between; align-items: flex-start;
 }
 .brand { display: flex; flex-direction: column; gap: 6px; }
 .brand__name { font-family: var(--serif); font-style: italic; font-size: 26px; line-height: 1; }
 .brand__role { color: var(--mute); }
-.menu { display: flex; gap: clamp(14px, 2.4vw, 44px); align-items: center; }
-.menu button { position: relative; padding: 6px 0; color: var(--ink); }
-.menu button::after {
-  content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 1px; background: currentColor;
-  transform: scaleX(0); transform-origin: right; transition: transform .6s var(--ease);
+.menu { display: flex; gap: clamp(28px, 3.4vw, 64px); align-items: center; }   /* espace élargi : un élément doublé ne touche pas ses voisins */
+/* survol du menu : l'élément grossit et s'illumine (pas de rond autour du curseur) */
+.menu button {
+  position: relative; padding: 6px 0; color: rgba(235, 231, 224, .78);
+  transition: transform .5s var(--ease-out), color .4s, text-shadow .5s;
+  transform-origin: center;
 }
-.menu button:hover::after { transform: scaleX(1); transform-origin: left; }
+.menu button:hover, .menu button:focus-visible {
+  transform: scale(2); color: #fff;
+  text-shadow: 0 0 10px rgba(255, 248, 235, .75), 0 0 26px rgba(255, 240, 215, .35);
+}
+.menu button:hover .sound__bars i { box-shadow: 0 0 8px rgba(255, 248, 235, .8); }
 .sound { display: inline-flex; align-items: center; gap: 10px; }
 .sound__bars { display: inline-flex; gap: 2px; align-items: flex-end; height: 10px; }
 .sound__bars i { width: 1px; height: 2px; background: currentColor; transition: height .3s; }
@@ -293,7 +309,9 @@ body.is-worlds .world { opacity: 1; transform: none; }
   position: fixed; inset: 0; z-index: 11; display: grid; place-items: center; padding: var(--pad);
   pointer-events: none; opacity: 0; transition: opacity 1.4s var(--ease);
 }
-body.is-about .about { opacity: 1; pointer-events: auto; }
+/* le bloc ne capte les clics que sur son contenu : le menu du haut reste cliquable */
+body.is-about .about { opacity: 1; pointer-events: none; }
+body.is-about .about__inner { pointer-events: auto; }
 .about__inner { max-width: 1100px; text-align: center; display: flex; flex-direction: column; align-items: center; gap: 4vh; }
 .about__kicker { color: var(--mute); }
 .about__quote { font-family: var(--serif); font-style: italic; font-weight: 300; font-size: clamp(34px, 4vw, 76px); line-height: 1.08; }
@@ -341,3 +359,47 @@ html.has-cursor .cursor.is-hover { width: 56px; height: 56px; margin: -28px 0 0 
   opacity: 0; transition: opacity .3s;
 }
 .cursor.is-hover .cursor__label { opacity: 1; }
+
+/* ----- Écran de choix des univers (en 3D derrière) ----- */
+.loader { transition: opacity 1.6s var(--ease), visibility 1.6s, background-color 1.4s var(--ease); }
+/* une fois chargé : le fond devient transparent, on voit la 3D ; le titre remonte en haut */
+.loader.is-ready { background-color: transparent; pointer-events: none; }
+.loader__center { transition: transform 1.4s var(--ease); }
+.loader.is-ready .loader__center { transform: translateY(calc(-44vh + 50%)); }
+.loader.is-ready .loader__sound { pointer-events: auto; }
+.loader.is-ready .loader__foot { opacity: 0; transition: opacity 1s; }
+.hub__labels { position: fixed; inset: 0; pointer-events: none; z-index: 2; }
+.hub__labels.is-leaving .hub__label { opacity: 0 !important; transition: opacity .5s; }
+.hub__label {
+  position: absolute; left: 0; top: 0; opacity: 0; padding: 10px 14px;
+  display: flex; flex-direction: column; align-items: center; gap: 8px; text-align: center; color: var(--ink);
+  will-change: transform, opacity;
+}
+.hub__num, .hub__sub { font-family: var(--mono); font-size: 10px; letter-spacing: .22em; text-transform: uppercase; color: var(--mute); white-space: nowrap; }
+.hub__name {
+  font-family: var(--serif); font-style: italic; font-weight: 300; line-height: 1; white-space: nowrap;
+  font-size: clamp(28px, 2.6vw, 56px); transition: letter-spacing .9s var(--ease-out);
+}
+.hub__label.is-hover .hub__name { letter-spacing: .03em; }
+@media (max-width: 700px) {
+  .loader__foot { font-size: 9px; letter-spacing: .12em; padding: 0 16px; }
+}
+/* pendant la plongée vers un univers, le titre s'efface */
+.loader.is-diving .loader__center { opacity: 0; transition: opacity .6s var(--ease), transform 1.4s var(--ease); }
+
+/* ----- Logo de chargement (remplace l'anneau) ----- */
+.loader__name { margin-top: 0; }
+.loader__logo-cv { display: block; width: clamp(300px, 54vw, 1150px); max-width: 90vw; height: auto; }
+.loader.is-ready .loader__logo-cv { width: clamp(260px, 24vw, 560px); transition: width 1.4s var(--ease); }
+.loader__logo-cv { transition: width 1.4s var(--ease); }
+.loader__sub { margin-top: 22px; transition: opacity .6s; }
+
+/* Copyright, en tout petit, en bas de l'accueil */
+.loader__copy {
+  position: absolute; left: 0; right: 0; bottom: 14px; z-index: 3; text-align: center; pointer-events: none;
+  font-family: var(--mono); font-size: 9px; letter-spacing: .18em; text-transform: uppercase; color: rgba(235, 231, 224, .35);
+}
+.loader.is-ready .loader__foot { bottom: calc(var(--pad) + 14px); }
+
+/* « Préparation de la traversée » : plus gros et plus lisible */
+.loader__sub { font-size: clamp(14px, 1.15vw, 22px); letter-spacing: .3em; color: rgba(235, 231, 224, .8); margin-top: 30px; }

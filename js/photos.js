@@ -15,8 +15,11 @@
 const DOSSIER_PHOTOS = "photos-web/";   // copies allégées (les originaux restent dans photos/)
 
 /* BANDE SON
-   Mets ton fichier dans le dossier son/ et écris son nom ici.
-   Laisse "" pour garder l'ambiance générée automatiquement. */
+   Chaque univers a sa propre musique : voir « musique » dans la liste UNIVERS en bas.
+   Un seul morceau (joué en boucle) :  musique: "son/voyages.mp3"
+   Plusieurs morceaux enchaînés :      musique: ["son/voyages-1.mp3", "son/voyages-2.mp3", "son/voyages-3.mp3"]
+   MUSIQUE sert pour un univers qui n'a pas de musique à lui.
+   Si un fichier est absent, le site joue une ambiance générée automatiquement. */
 const MUSIQUE = "son/ambiance.mp3";
 
 const CHAPITRES = [
@@ -93,7 +96,7 @@ const CHAPITRES = [
 ];
 
 /* =========================================================
-   UNIVERS « ÉCRINS » — MISE EN VALEUR D'OBJETS D'ART
+   UNIVERS « SUBROSA STUDIO » — MISE EN VALEUR D'OBJETS D'ART
    (copies allégées dans photos-web/objets/)
    ========================================================= */
 const CHAPITRES_OBJETS = [
@@ -147,12 +150,89 @@ const CHAPITRES_OBJETS = [
    BENH1921-Edit-Edit.jpg (quasi identique à 38.jpg) */
 
 /* =========================================================
+   UNIVERS « VOYAGES »
+   (copies allégées dans photos-web/voyages/ ; les mises en page d'impression
+   ont été recadrées sur la photo seule)
+   ========================================================= */
+const CHAPITRES_VOYAGES = [
+  {
+    titre: "Visages",
+    sousTitre: "Le monde dans un regard",
+    photos: [
+      { f: "BENH0208-Modifier-Modifier.jpg", titre: "Le turban", w: 2560, h: 1707 },
+      { f: "BENH0101.jpg", titre: "Le sage", w: 2560, h: 1138 },
+      { f: "BENH0102-Edit.jpg", titre: "Barbe blanche", w: 1920, h: 2560 },
+      { f: "BENH2096.jpg", titre: "Le sadhu", w: 2560, h: 1440 },
+      { f: "BENH1486-Modifier.jpg", titre: "Le bonnet", w: 2560, h: 1440 },
+      { f: "BENH1150-Modifier-2.jpg", titre: "La grand-mère", w: 2560, h: 1707 },
+      { f: "BENH1153-Modifier.jpg", titre: "Les lunettes", w: 2560, h: 1707 },
+      { f: "BENH2059-Modifier.jpg", titre: "Le marchand", w: 2560, h: 1707 },
+      { f: "BENH2101-Modifier.jpg", titre: "La main levée", w: 1920, h: 2560 },
+      { f: "BENH2272-Modifier.jpg", titre: "Sur les rails", w: 2560, h: 1920 },
+      { f: "BENH2386-Modifier.jpg", titre: "Le porteur", w: 2560, h: 1440 },
+      { f: "BENH2768.jpg", titre: "Le voile rouge", w: 1270, h: 953 },
+      { f: "BENH2902.jpg", titre: "Dans la foule", w: 2560, h: 1707 },
+      { f: "BENH9963-Modifier.jpg", titre: "Le regard", w: 2560, h: 1707 },
+      { f: "BENH1488-Modifier-2.jpg", titre: "Le gardien", w: 1707, h: 2560 }
+    ]
+  },
+  {
+    titre: "Enfances",
+    sousTitre: "Rires et poussière",
+    photos: [
+      { f: "BENH0275.jpg", titre: "Le salut", w: 2560, h: 1440 },
+      { f: "BENH0232.jpg", titre: "Le petit", w: 2560, h: 1707 },
+      { f: "BENH0293.jpg", titre: "Le sourire", w: 2560, h: 1600 },
+      { f: "BENH1050.jpg", titre: "Les mains sur les hanches", w: 2560, h: 1707 },
+      { f: "BENH1051.jpg", titre: "Éclaboussures", w: 2560, h: 1707 },
+      { f: "BENH1052.jpg", titre: "La joie", w: 2560, h: 1440 },
+      { f: "BENH1054.jpg", titre: "Les frères", w: 2560, h: 1440 },
+      { f: "BENH1063-Modifier.jpg", titre: "La bande", w: 2560, h: 1707 },
+      { f: "BENH1200.jpg", titre: "Les décombres", w: 2560, h: 1707 },
+      { f: "IMG_6013.jpg", titre: "Dans les bras", w: 2278, h: 1708 },
+      { f: "IMG_6018-Modifier.jpg", titre: "Le bain", w: 2560, h: 1707 },
+      { f: "Portrait-enfant-boeuf_300dpi_54_30.jpg", titre: "L'enfant et le buffle", annee: 2009, w: 2560, h: 1422 }
+    ]
+  },
+  {
+    titre: "Rencontres",
+    sousTitre: "Sur la route",
+    photos: [
+      { f: "BENH3202.jpg", titre: "Les voyageuses", w: 1953, h: 1300 },
+      { f: "BENH3205-Modifier.jpg", titre: "Les masques", w: 1953, h: 1300 },
+      { f: "BENH0936.jpg", titre: "Sur le seuil", w: 1940, h: 2560 },
+      { f: "BENH1999-Modifier2.jpg", titre: "La marche", annee: 2016, w: 2560, h: 1440 },
+      { f: "BENH8805-Modifier.jpg", titre: "L'atelier", w: 1952, h: 1300 },
+      { f: "BENH8830-Modifier.jpg", titre: "Le cordonnier", w: 1952, h: 1300 },
+      { f: "DSC_0025-2.jpg", titre: "Uniformes", w: 2560, h: 1700 },
+      { f: "BENH1180-2.jpg", titre: "La sieste", annee: 2016, w: 2560, h: 1707 },
+      { f: "Portrait-bangkok-moi_300dpi_40_22_5-Modifier.jpg", titre: "Bangkok", lieu: "Thaïlande", w: 2560, h: 1440 }
+    ]
+  },
+  {
+    titre: "Horizons",
+    sousTitre: "Lumières lointaines",
+    photos: [
+      { f: "BENH3079-Modifier.jpg", titre: "Le désert", w: 1952, h: 1096 },
+      { f: "BENH3086-Modifier.jpg", titre: "Le chamelier", w: 1876, h: 1053 },
+      { f: "BENH3179-Modifier.jpg", titre: "Le sable", w: 2078, h: 1154 },
+      { f: "DSC_0089.jpg", titre: "Le lac", w: 1364, h: 1819 },
+      { f: "IMG_5321.jpg", titre: "Face à l'eau", w: 2560, h: 1707 },
+      { f: "BENH1949-2.jpg", titre: "Le passage", w: 1707, h: 2560 },
+      { f: "BENH0861.jpg", titre: "La sortie", w: 1920, h: 2560 }
+    ]
+  }
+];
+/* Doublon laissé de côté : BENH3206-Modifier.jpg (très proche de BENH3205-Modifier.jpg) */
+
+/* =========================================================
    LES UNIVERS (l'ordre = l'ordre dans le menu « Univers »)
-   style : "couloir" (galerie noire) ou "ecrin" (objets sous projecteur)
+   style : "couloir" (galerie noire), "ecrin" (objets sous projecteur) ou "voyage" (couloir aux tons chauds)
    ========================================================= */
 const UNIVERS = [
-  { nom: "Perspectives", accroche: "Photographies", sousTitre: "Une traversée en noir et blanc", style: "couloir", dossier: DOSSIER_PHOTOS, chapitres: CHAPITRES, titresImages: "titres/perspectives/" },
-  { nom: "Écrins", accroche: "Mise en valeur d'objets d'art", sousTitre: "La matière sous la lumière", style: "ecrin", dossier: "photos-web/objets/", chapitres: CHAPITRES_OBJETS }
+  { nom: "Paysages urbains", accroche: "Photographies", sousTitre: "Une traversée en noir et blanc", style: "couloir", dossier: DOSSIER_PHOTOS, chapitres: CHAPITRES, titresImages: "titres/perspectives/", musique: "son/perspectives.mp3" },
+  { nom: "Subrosa Studio", accroche: "Mise en valeur d'objets d'art", sousTitre: "La matière sous la lumière", style: "ecrin", dossier: "photos-web/objets/", chapitres: CHAPITRES_OBJETS, musique: "son/subrosa-studio.mp3" },
+  { nom: "Voyages", accroche: "Portraits du monde", sousTitre: "Visages et chemins d'ailleurs", style: "voyage", dossier: "photos-web/voyages/", chapitres: CHAPITRES_VOYAGES, musique: ["son/voyages-1.mp3", "son/voyages-2.mp3"] }
 ];
 
 /* Doublons laissés de côté (même image que d'autres fichiers) :
