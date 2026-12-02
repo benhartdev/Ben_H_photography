@@ -7,6 +7,10 @@ Les effets 3D ont besoin d'un petit serveur local. Dans Git Bash, à la racine d
 
 Puis ouvre http://localhost:8000 dans Chrome ou Edge. Pour arrêter : Ctrl + C.
 
+Après une modification, recharge avec **Ctrl + F5** (sinon le navigateur peut garder l'ancienne version).
+Dans `index.html`, les fichiers sont appelés avec un numéro (`main.js?v=2`) : l'augmenter à chaque
+publication oblige aussi les visiteurs à charger la nouvelle version.
+
 ## Organisation des fichiers
 - `index.html` : textes de la page (à propos, e-mail, liens).
 - `css/style.css` : l'apparence.
@@ -18,14 +22,28 @@ Puis ouvre http://localhost:8000 dans Chrome ou Edge. Pour arrêter : Ctrl + C.
 
 ## Ajouter une photo
 1. Mets l'original dans `photos/` (ou `photos/objets/` pour un objet d'art).
-2. Crée sa copie allégée dans `photos-web/` (ou `photos-web/objets/`) : même nom, en JPEG,
-   environ 2560 px sur le grand côté.
+2. Crée sa copie allégée dans `photos-web/` (ou `photos-web/objets/`) : même nom, en JPEG.
+   Puis lance l'outil de protection, qui la réduit à 2000 px au plus et y inscrit ton copyright :
+   `powershell -ExecutionPolicy Bypass -File outils/photos/proteger.ps1`
+   (2000 px : belle à l'écran, mais trop petite pour faire un vrai tirage d'une copie volée).
 3. Ajoute une ligne dans le bon chapitre de `js/photos.js` :
    `{ f: "ma-photo.jpg", titre: "Mon titre", lieu: "Paris", annee: 2025 },`
 
 ## Ajouter un univers
 En bas de `js/photos.js`, la liste `UNIVERS` : chaque univers a un nom, une accroche,
 un sous-titre, un style (`"couloir"` ou `"ecrin"`), un dossier de photos et ses chapitres.
+
+## L'Atelier : tirages et intérieurs
+- **Prix, formats, éditions** : bloc `TIRAGES` dans `js/photos.js`.
+- **Ajouter un intérieur** (pièce où l'œuvre est accrochée) :
+  1. mets l'original dans `photos/interieurs/` (photo prise bien de face, mur libre) ;
+  2. dans `outils/interieurs/preparer.ps1`, ajoute une ligne à `$liste` (nom, fichier,
+     zones à effacer s'il y a déjà un tableau au mur), puis lance :
+     `powershell -ExecutionPolicy Bypass -File outils/interieurs/preparer.ps1`
+     → la copie allégée arrive dans `photos-web/interieurs/` ;
+  3. ajoute l'intérieur dans la liste `INTERIEURS` de `js/photos.js` (largeur réelle, position de l'œuvre).
+- Pour un mur en marbre ou à moulures, retouche plutôt la photo sous Photoshop
+  (remplissage d'après le contenu) et mets directement la version propre dans `photos/interieurs/`.
 
 ## Bande son
 Dépose ton fichier dans `son/` sous le nom `ambiance.mp3` (ou change la ligne `MUSIQUE`

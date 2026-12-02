@@ -27,6 +27,8 @@ body {
 a { color: inherit; text-decoration: none; }
 button { font: inherit; color: inherit; background: none; border: 0; cursor: pointer; }
 ::selection { background: var(--ink); color: var(--bg); }
+/* photos : ni glisser-déposer, ni menu « enregistrer » à l'appui long (iPhone) */
+img, canvas { -webkit-user-drag: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
 
 #gl { position: fixed; inset: 0; width: 100%; height: 100%; display: block; }
 
@@ -254,6 +256,10 @@ body.is-index .index__item { opacity: 1; transform: none; transition: opacity .8
 .index__item small { font-family: var(--mono); font-size: 10px; letter-spacing: .2em; color: var(--mute); }
 .index__list:hover .index__item { color: rgba(235, 231, 224, 0.28); }
 .index__list .index__item:hover { color: var(--ink); padding-left: 14px; font-style: italic; }
+/* Index ouvert depuis l'Atelier : œuvre accrochée en ce moment, œuvres hors vente */
+.index__item.is-current span::before { content: "● "; font-size: .6em; vertical-align: middle; color: rgba(222, 190, 140, .9); }
+body.is-index .index__item.is-off { opacity: .22; cursor: default; }
+.index__list .index__item.is-off:hover { padding-left: 0; font-style: normal; }
 .index__preview {
   position: fixed; left: 0; top: 0; z-index: 3; width: min(26vw, 460px); height: auto;
   pointer-events: none; opacity: 0; transition: opacity .35s;
@@ -403,3 +409,129 @@ html.has-cursor .cursor.is-hover { width: 56px; height: 56px; margin: -28px 0 0 
 
 /* « Préparation de la traversée » : plus gros et plus lisible */
 .loader__sub { font-size: clamp(14px, 1.15vw, 22px); letter-spacing: .3em; color: rgba(235, 231, 224, .8); margin-top: 30px; }
+
+/* =========================================================
+   L'ATELIER — choisir et commander un tirage
+   ========================================================= */
+.focus__buy {
+  position: absolute; right: var(--pad); bottom: calc(var(--pad) + 46px);
+  padding: 14px 28px; border: 1px solid rgba(235, 231, 224, .55); border-radius: 100px;
+  font-family: var(--mono); font-size: 11px; letter-spacing: .24em; text-transform: uppercase; color: var(--ink);
+  transition: background .5s, color .5s, box-shadow .6s, transform .6s var(--ease-out);
+}
+.focus__buy:hover { background: var(--ink); color: var(--bg); box-shadow: 0 0 40px rgba(255, 245, 225, .25); transform: translateY(-2px); }
+.focus__buy[hidden] { display: none; }
+body.is-zoom .focus__buy { opacity: 0; pointer-events: none; }
+
+.fade { position: fixed; inset: 0; z-index: 60; background: var(--bg); opacity: 0; pointer-events: none; transition: opacity .42s var(--ease); }
+.fade.is-on { opacity: 1; }
+
+.atelier { position: fixed; inset: 0; z-index: 14; pointer-events: none; opacity: 0; transition: opacity .8s var(--ease) .1s; }
+body.is-atelier .atelier { opacity: 1; }
+body.is-atelier .focus, body.is-atelier .hud-bottom, body.is-atelier .hud-rail { opacity: 0 !important; pointer-events: none !important; }
+.atelier__panel {
+  position: absolute; top: 0; right: 0; bottom: 0; width: clamp(330px, 30vw, 500px);
+  padding: calc(var(--pad) + 70px) var(--pad) var(--pad);
+  display: flex; flex-direction: column; gap: 26px; overflow-y: auto; pointer-events: auto;
+  /* fond sombre uni derrière tous les textes ; seul le tout premier bord est adouci */
+  background: linear-gradient(90deg, rgba(10, 10, 11, 0) 0, rgba(10, 10, 11, .95) 28px);
+}
+body:not(.is-atelier) .atelier__panel { pointer-events: none; }
+body.is-atelier .hud-top { z-index: 15; }
+.atelier__kicker, .atelier__label, .atelier__meta, .atelier__note, .atelier__provisoire {
+  font-family: var(--mono); font-size: 10px; letter-spacing: .22em; text-transform: uppercase; color: var(--mute);
+}
+.atelier__title { font-family: var(--serif); font-style: italic; font-weight: 300; font-size: clamp(32px, 2.6vw, 52px); line-height: 1; margin-top: -12px; }
+.atelier__meta { margin-top: -14px; }
+.atelier__group { display: flex; flex-direction: column; gap: 12px; }
+.atelier__opts { display: flex; flex-wrap: wrap; gap: 10px; }
+.atelier__opts button {
+  display: flex; flex-direction: column; align-items: flex-start; gap: 4px; padding: 12px 16px; min-width: 96px;
+  border: 1px solid var(--faint); border-radius: 4px; text-align: left; transition: border-color .4s, background .4s, box-shadow .5s;
+}
+.atelier__opts button b { font-family: var(--serif); font-weight: 400; font-size: 20px; }
+.atelier__opts button small { font-family: var(--mono); font-size: 10px; letter-spacing: .14em; color: var(--mute); }
+.atelier__opts button:hover { border-color: rgba(235, 231, 224, .5); }
+.atelier__opts button.is-active { border-color: var(--ink); background: rgba(235, 231, 224, .06); box-shadow: 0 0 24px rgba(255, 245, 225, .08); }
+.atelier__opts button.is-out { opacity: .35; }
+.atelier__detail { font-size: 13px; line-height: 1.6; color: var(--mute); }
+.atelier__edition { font-family: var(--mono); font-size: 13px; letter-spacing: .12em; line-height: 1.7; }
+.atelier__edition em { font-style: normal; color: var(--mute); }
+.atelier__price { display: flex; flex-direction: column; gap: 6px; padding-top: 18px; border-top: 1px solid var(--faint); }
+.atelier__amount { font-family: var(--serif); font-weight: 300; font-size: clamp(44px, 3.6vw, 68px); line-height: 1; letter-spacing: .01em; }
+.atelier__provisoire { color: rgba(222, 190, 140, .8); }
+.atelier__provisoire[hidden] { display: none; }
+.atelier__buy {
+  display: block; text-align: center; padding: 18px 24px; border-radius: 100px; background: var(--ink); color: var(--bg);
+  font-family: var(--mono); font-size: 11px; letter-spacing: .26em; text-transform: uppercase;
+  transition: box-shadow .6s, transform .6s var(--ease-out), opacity .4s;
+}
+.atelier__buy:hover { box-shadow: 0 0 50px rgba(255, 245, 225, .35); transform: translateY(-2px); }
+.atelier__buy[disabled] { opacity: .35; pointer-events: none; }
+.atelier__note { line-height: 1.8; }
+.atelier__close { align-self: flex-start; font-family: var(--mono); font-size: 11px; letter-spacing: .22em; text-transform: uppercase; color: var(--mute); transition: color .3s; }
+.atelier__close:hover { color: var(--ink); }
+.atelier__confirm {
+  position: absolute; inset: 0; padding: calc(var(--pad) + 70px) var(--pad) var(--pad);
+  display: flex; flex-direction: column; gap: 24px; background: rgba(10, 10, 11, .97);
+  opacity: 0; pointer-events: none; transform: translateX(30px); transition: opacity .6s var(--ease), transform .6s var(--ease-out);
+}
+.atelier__confirm.is-on { opacity: 1; pointer-events: auto; transform: none; }
+.atelier__recap { font-family: var(--serif); font-size: 22px; line-height: 1.5; }
+.atelier__recap small { display: block; font-family: var(--mono); font-size: 11px; letter-spacing: .16em; text-transform: uppercase; color: var(--mute); margin-top: 6px; }
+.atelier__soon { font-size: 14px; line-height: 1.8; color: var(--mute); }
+/* la pièce : photo d'intérieur + œuvre accrochée */
+.atelier__room { position: absolute; inset: 0; overflow: hidden; background: var(--bg); opacity: 0; transition: opacity .7s var(--ease); }
+.atelier__room.is-on { opacity: 1; }
+.atelier__room::after { content: ""; position: absolute; left: 0; right: 0; top: 0; height: 150px; pointer-events: none;
+  background: linear-gradient(180deg, rgba(10, 10, 11, .42), rgba(10, 10, 11, 0)); }
+.atelier__bg, .atelier__art { position: absolute; left: 0; top: 0; transform-origin: 0 0; will-change: transform; }
+.atelier__bg { max-width: none; transition: opacity .45s var(--ease);
+  /* bords fondus dans la copie floutée */
+  -webkit-mask-image: linear-gradient(90deg, transparent, #000 3%, #000 97%, transparent), linear-gradient(180deg, transparent, #000 3%, #000 97%, transparent);
+  -webkit-mask-composite: source-in; mask-image: linear-gradient(90deg, transparent, #000 3%, #000 97%, transparent), linear-gradient(180deg, transparent, #000 3%, #000 97%, transparent);
+  mask-composite: intersect; }
+/* la même photo, floutée et assombrie, habille tout l'écran autour */
+.atelier__blur { position: absolute; left: -80px; top: -80px; width: calc(100% + 160px); height: calc(100% + 160px); max-width: none;
+  object-fit: cover; filter: blur(50px) brightness(.45) saturate(.85); transition: opacity .45s var(--ease); }
+.atelier__room.is-swap .atelier__bg, .atelier__room.is-swap .atelier__art, .atelier__room.is-swap .atelier__blur { opacity: 0; }
+.atelier__art { box-sizing: border-box; background: #f3f1ec; transition: opacity .45s var(--ease); overflow: hidden; }
+.atelier__art.is-loading { opacity: 0; }
+.atelier__art img { display: block; width: 100%; height: 100%; }
+.atelier__sheen { position: absolute; inset: 0; pointer-events: none; mix-blend-mode: screen;
+  background: linear-gradient(115deg, transparent 0 38%, rgba(255, 255, 255, .16) 46%, transparent 54%, transparent 64%, rgba(255, 255, 255, .1) 67%, transparent 70%);
+  background-size: 260% 100%; }
+.atelier__scenes { display: flex; gap: 10px; flex-wrap: wrap; }
+.atelier__scenes button { position: relative; width: 84px; height: 58px; border-radius: 4px; border: 1px solid var(--faint);
+  background: #1a1a1c center / cover no-repeat; transition: border-color .4s, box-shadow .5s, transform .5s var(--ease-out); }
+.atelier__scenes button span { position: absolute; left: 0; right: 0; bottom: -18px; font-family: var(--mono); font-size: 9px; letter-spacing: .14em; text-transform: uppercase; color: var(--mute); text-align: center; white-space: nowrap; }
+.atelier__scenes button:hover { border-color: rgba(235, 231, 224, .5); transform: translateY(-2px); }
+.atelier__scenes button.is-active { border-color: var(--ink); box-shadow: 0 0 24px rgba(255, 245, 225, .12); }
+.atelier__scenes button.is-active span { color: var(--ink); }
+#atScenesGroup { padding-bottom: 14px; }
+.atelier.is-clair .dim { color: rgba(25, 24, 22, .8); }
+.atelier.is-clair .dim i, .atelier.is-clair .dim i::before, .atelier.is-clair .dim i::after { background: rgba(25, 24, 22, .5); }
+/* cotes de l'œuvre, comme sur un plan */
+.atelier__dims { position: absolute; inset: 0; pointer-events: none; }
+.dim { position: absolute; left: 0; top: 0; font-family: var(--mono); font-size: 11px; letter-spacing: .18em; color: rgba(235, 231, 224, .75); will-change: transform; }
+.dim--w i { position: absolute; left: 0; right: 0; top: 0; height: 1px; background: rgba(235, 231, 224, .35); }
+.dim--w i::before, .dim--w i::after { content: ""; position: absolute; top: -5px; width: 1px; height: 11px; background: rgba(235, 231, 224, .5); }
+.dim--w i::before { left: 0; }
+.dim--w i::after { right: 0; }
+.dim--w b { position: absolute; left: 50%; top: 10px; transform: translateX(-50%); font-weight: 400; white-space: nowrap; }
+.dim--w.is-up b { top: -24px; }   /* cote placée au-dessus de l'œuvre */
+.dim--h i { position: absolute; top: 0; bottom: 0; left: 0; width: 1px; background: rgba(235, 231, 224, .35); }
+.dim--h i::before, .dim--h i::after { content: ""; position: absolute; left: -5px; width: 11px; height: 1px; background: rgba(235, 231, 224, .5); }
+.dim--h i::before { top: 0; }
+.dim--h i::after { bottom: 0; }
+.dim--h b { position: absolute; left: 14px; top: 50%; transform: translateY(-50%); font-weight: 400; white-space: nowrap; }
+@media (max-width: 700px) {
+  .focus__buy { position: static; align-self: stretch; text-align: center; }
+  .atelier__panel {
+    top: auto; left: 0; width: auto; height: 54vh; padding: 22px 16px 24px; gap: 18px;
+    background: linear-gradient(180deg, rgba(10, 10, 11, 0) 0%, rgba(10, 10, 11, .9) 9%, rgba(10, 10, 11, .97) 100%);
+  }
+  .atelier__confirm { padding: 26px 16px; }
+  .atelier__opts button { min-width: 0; flex: 1 1 30%; padding: 10px 12px; }
+  .atelier__scenes button { width: 70px; height: 48px; }
+}

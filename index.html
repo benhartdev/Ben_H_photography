@@ -5,11 +5,14 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Benjamin Hoffelé — Photographe</title>
   <meta name="description" content="Benjamin Hoffelé, photographe : une traversée immersive en 3D dans ses paysages urbains et ses mises en valeur d'objets d'art.">
+  <!-- Site en préparation : demande aux moteurs de recherche (Google…) de ne pas le référencer.
+       À retirer le jour où le site est prêt à être trouvé. -->
+  <meta name="robots" content="noindex, nofollow">
   <link rel="icon" href="data:,">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,300;0,400;1,300;1,400&family=Inter:wght@300;400&family=IBM+Plex+Mono:wght@300;400&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="css/style.css">
+  <link rel="stylesheet" href="css/style.css?v=13">
 </head>
 <body class="is-loading">
 
@@ -91,7 +94,61 @@
       <button id="focusClose" data-cursor="Fermer">Revenir</button>
       <button id="focusNext" data-cursor="Suivante">Suivante →</button>
     </div>
+    <button class="focus__buy" id="focusBuy" data-cursor="Atelier">Acquérir un tirage</button>
   </div>
+
+  <!-- ===== L'Atelier : choisir et commander un tirage ===== -->
+  <div class="atelier" id="atelier" aria-hidden="true">
+    <!-- la pièce (photo d'intérieur) où l'œuvre est accrochée -->
+    <div class="atelier__room" id="atRoom" aria-hidden="true">
+      <img class="atelier__blur" id="atBlur" alt="">
+      <img class="atelier__bg" id="atBg" alt="">
+      <div class="atelier__art" id="atArt"><img id="atArtImg" alt=""><i class="atelier__sheen" id="atSheen"></i></div>
+    </div>
+    <div class="atelier__dims" aria-hidden="true">
+      <span class="dim dim--w" id="dimW"><i></i><b></b></span>
+      <span class="dim dim--h" id="dimH"><i></i><b></b></span>
+    </div>
+    <aside class="atelier__panel">
+      <p class="atelier__kicker">L'Atelier — tirages d'art</p>
+      <h2 class="atelier__title" id="atTitle"></h2>
+      <p class="atelier__meta" id="atMeta"></p>
+      <div class="atelier__group" id="atScenesGroup">
+        <span class="atelier__label">Ambiance</span>
+        <div class="atelier__scenes" id="atScenes"></div>
+      </div>
+      <div class="atelier__group">
+        <span class="atelier__label">Format</span>
+        <div class="atelier__opts" id="atFormats"></div>
+      </div>
+      <div class="atelier__group">
+        <span class="atelier__label">Support</span>
+        <div class="atelier__opts" id="atSupports"></div>
+        <p class="atelier__detail" id="atSupportDetail"></p>
+      </div>
+      <div class="atelier__group">
+        <span class="atelier__label">Édition</span>
+        <p class="atelier__edition" id="atEdition"></p>
+      </div>
+      <div class="atelier__price">
+        <span class="atelier__label">Prix</span>
+        <span class="atelier__amount" id="atPrice">0 €</span>
+        <span class="atelier__provisoire" id="atProvisoire">Prix indicatifs — en cours de définition</span>
+      </div>
+      <button class="atelier__buy" id="atBuy" data-cursor="Acquérir">Acquérir cette œuvre</button>
+      <p class="atelier__note" id="atNote"></p>
+      <button class="atelier__close" id="atClose" data-cursor="Retour">← Retour à l'œuvre</button>
+      <!-- récapitulatif avant commande -->
+      <div class="atelier__confirm" id="atConfirm" aria-hidden="true">
+        <p class="atelier__kicker">Votre sélection</p>
+        <p class="atelier__recap" id="atRecap"></p>
+        <p class="atelier__soon">Le paiement en ligne arrive très bientôt.<br>En attendant, je vous réserve ce tirage par e-mail.</p>
+        <a class="atelier__buy" id="atMail" data-cursor="Écrire">Réserver par e-mail</a>
+        <button class="atelier__close" id="atBack" data-cursor="Modifier">← Modifier ma sélection</button>
+      </div>
+    </aside>
+  </div>
+  <div class="fade" id="fade" aria-hidden="true"></div>
 
   <!-- ===== Index de toutes les photos ===== -->
   <div class="index" id="index" aria-hidden="true">
@@ -146,8 +203,8 @@
   <!-- Bibliothèque 3D (Three.js) -->
   <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
   <!-- La liste de tes photos -->
-  <script src="js/photos.js"></script>
+  <script src="js/photos.js?v=13"></script>
   <!-- L'expérience -->
-  <script src="js/main.js"></script>
+  <script src="js/main.js?v=13"></script>
 </body>
 </html>

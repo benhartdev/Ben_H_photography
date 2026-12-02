@@ -17,9 +17,10 @@
   const isTouch = matchMedia("(pointer: coarse)").matches;
   const motion = matchMedia("(prefers-reduced-motion: reduce)").matches ? 0.3 : 1;
 
+  const CONTACT_MAIL = ["ben", "hoffele", "photographe"].join(".") + String.fromCharCode(64) + ["outlook", "fr"].join(".");
   /* ---------- Coordonnées : reconstituées ici pour ne pas apparaître en clair dans la page ---------- */
   {
-    const m = ["ben", "hoffele", "photographe"].join(".") + String.fromCharCode(64) + ["outlook", "fr"].join(".");
+    const m = CONTACT_MAIL;
     const t = ["06", "68", "10", "52", "51"];
     document.querySelectorAll('[data-contact="mail"]').forEach((a) => { a.href = "mailto:" + m; a.textContent = m; });
     document.querySelectorAll('[data-contact="tel"]').forEach((a) => { a.href = "tel:+33" + t.join("").slice(1); a.textContent = t.join(" "); });
@@ -62,7 +63,7 @@
   const FLY_IN = 16;         // recul de la caméra à l'arrivée dans un univers
   const FLOOR_Y = -1.75;     // sol (pour les reflets)
   const LOW_TEX = isTouch ? 900 : 1280;
-  const HI_TEX = 4096;       // photo ouverte : pleine définition des copies (2560 px), utile pour le zoom
+  const HI_TEX = 4096;       // photo ouverte : pleine définition des copies (2000 px), utile pour le zoom
   const MAX_ZOOM = 3;
   const PR = Math.min(devicePixelRatio, 1.75);
 
@@ -1107,13 +1108,14 @@
   const mouse = { x: innerWidth / 2, y: innerHeight / 2, nx: 0, ny: 0 };
 
   function addScroll(d) {
-    if (!entered || mode === "index" || mode === "worlds" || mode === "warp") return;
+    if (!entered || mode === "index" || mode === "worlds" || mode === "warp" || mode === "atelier") return;
     if (mode === "focus") closeFocus();
     pendingFocus = null;
     target = clamp(target + d, 0, W.MAX_S);
     if (!firstInput) { firstInput = true; $("#hint").classList.add("is-gone"); }
   }
-  const inOverlay = (el) => el && el.closest && el.closest("#index, #worlds");
+  /* zones qui défilent normalement (la molette n'y fait pas avancer le couloir) */
+  const inOverlay = (el) => el && el.closest && el.closest("#index, #worlds, .atelier__panel");
   addEventListener("wheel", (e) => {
     if (inOverlay(e.target)) return;
     e.preventDefault();
@@ -1259,10 +1261,27 @@
     }
   });
 
+  /* Protection des photos : pas de menu « Enregistrer l'image » (clic droit, appui long) ni de glisser-déposer.
+     Ce n'est qu'un frein : une capture d'écran reste toujours possible. */
+  const PROTEGE = "img, canvas, .atelier__room";
+  document.addEventListener("contextmenu", (e) => { if (e.target.closest && e.target.closest(PROTEGE)) e.preventDefault(); });
+  document.addEventListener("dragstart", (e) => { if (e.target.closest && e.target.closest(PROTEGE)) e.preventDefault(); });
+
   addEventListener("keydown", (e) => {
     if (!entered || mode === "warp") return;
     if (e.key === "Escape") {
+      if (mode === "atelier") {
+        if ($("#atConfirm").classList.contains("is-on")) $("#atConfirm").classList.remove("is-on");
+        else closeAtelier();
+        return;
+      }
       if (mode === "focus") closeFocus(); else if (mode === "index") closeIndex(); else if (mode === "worlds") closeWorlds();
+      return;
+    }
+    /* Atelier : flèches gauche / droite = œuvre précédente / suivante, au même format */
+    if (mode === "atelier") {
+      if (e.key === "ArrowRight") atelierStep(1);
+      if (e.key === "ArrowLeft") atelierStep(-1);
       return;
     }
     if (mode === "focus") {
@@ -1329,7 +1348,7 @@
     it.hiLoading = true;
     try {
       const r = await decodeScaled(it.url, HI_TEX);
-      if (focusItem === it) { it.hiTex = makeTex(r.canvas); it.u.uTex.value = it.hiTex; }
+      if (focusItem === it || AT.it === it) { it.hiTex = makeTex(r.canvas); it.u.uTex.value = it.hiTex; }
     } catch (e) { /* on garde la version légère */ }
     it.hiLoading = false;
   }
@@ -1351,6 +1370,7 @@
     focusNum.textContent = `${W.nom} · ${ROMAN[it.chapter.index] || ""} · ${pad(it.index + 1)} / ${pad(W.items.length)}`;
     focusTitle.textContent = it.titre || "";
     focusMeta.textContent = [it.lieu, it.annee, it.chapter.titre].filter(Boolean).join("  ·  ");
+    $("#focusBuy").hidden = !offerFor(it);   /* « Acquérir un tirage » si l'œuvre est en vente */
     loadHi(it);
     chime();
   }
@@ -1401,7 +1421,12 @@
           prev.on = true; preview.classList.add("is-on");
         });
         b.addEventListener("mouseleave", () => { prev.on = false; preview.classList.remove("is-on"); });
-        b.addEventListener("click", () => { closeIndex(); target = it.s; pendingFocus = it; });
+        b.addEventListener("click", () => {
+          /* ouvert depuis l'Atelier : l'œuvre choisie remplace celle accrochée au mur */
+          if (AT.idx) { if (offerFor(it)) { closeIndex(); atelierShow(it, true); } return; }
+          closeIndex(); target = it.s; pendingFocus = it;
+        });
+        b._it = it;
         box.appendChild(b);
       });
       indexList.appendChild(box);
@@ -1411,13 +1436,23 @@
     if (!entered || mode === "warp") return;
     if (mode === "focus") closeFocus();
     if (mode === "worlds") closeWorlds();
+    /* depuis l'Atelier : on reste dans l'Atelier, l'Index sert à choisir une autre œuvre à visualiser */
+    AT.idx = mode === "atelier";
+    $(".index__kicker").textContent = AT.idx ? `Index — ${W.nom} · choisir une œuvre à visualiser` : `Index — ${W.nom}`;
+    indexList.querySelectorAll(".index__item").forEach((b) => {
+      const off = AT.idx && !offerFor(b._it);
+      b.classList.toggle("is-off", off);
+      b.dataset.cursor = AT.idx ? (off ? "Non disponible" : "Visualiser") : "Y aller";
+      b.classList.toggle("is-current", AT.idx && b._it === AT.it);
+    });
     mode = "index";
     document.body.classList.add("is-index");
     $("#index").setAttribute("aria-hidden", "false");
   }
   function closeIndex() {
     if (mode !== "index") return;
-    mode = "travel";
+    mode = AT.idx ? "atelier" : "travel";
+    AT.idx = false;
     document.body.classList.remove("is-index");
     $("#index").setAttribute("aria-hidden", "true");
     preview.classList.remove("is-on");
@@ -1536,7 +1571,7 @@
   $("#btnIndex").addEventListener("click", () => (mode === "index" ? closeIndex() : openIndex()));
   $("#indexClose").addEventListener("click", closeIndex);
   $("#worldsClose").addEventListener("click", closeWorlds);
-  const leaveOverlays = () => { if (mode === "index") closeIndex(); if (mode === "worlds") closeWorlds(); if (mode === "focus") closeFocus(); };
+  const leaveOverlays = () => { if (mode === "index") closeIndex(); if (mode === "atelier") closeAtelier(true); if (mode === "worlds") closeWorlds(); if (mode === "focus") closeFocus(); };
 
   /* Bouton « Univers » : retour à l'écran de choix du début (téléportation, puis nouvelle arrivée) */
   let hubReturn = null;
@@ -1596,6 +1631,460 @@
     });
   }
 
+  /* ---------- L'ATELIER : choisir et commander un tirage ----------
+     L'œuvre est accrochée à sa taille réelle sur un mur de galerie. On choisit le format et le support ; l'édition et le prix suivent. */
+  /* mode caché : l'Atelier n'existe que pour qui ouvre le site avec ?atelier (retenu sur cet appareil) */
+  const atelierOuvert = (() => {
+    if (typeof TIRAGES === "undefined") return false;
+    if (!TIRAGES.cache) return true;
+    const q = new URLSearchParams(location.search);
+    try {
+      if (q.get("atelier") === "off") localStorage.removeItem("atelier");
+      else if (q.has("atelier")) localStorage.setItem("atelier", "1");
+      return localStorage.getItem("atelier") === "1";
+    } catch (e) { return q.has("atelier") && q.get("atelier") !== "off"; }
+  })();
+  const TIR = atelierOuvert ? TIRAGES : null;
+  const AY = 400;   /* l'atelier est construit à l'écart, au-dessus du couloir */
+  const AT = {
+    built: false, group: new THREE.Group(), it: null, offer: null, fi: 0, si: "",
+    cur: { w: 0.9, h: 0.6 }, tgt: { w: 0.9, h: 0.6 }, thick: 0.02, tgtThick: 0.02, tgtPlexi: 1,
+    marg: new THREE.Vector2(), tgtMarg: new THREE.Vector2(), price: 0, shown: 0, ax: 0.45, cy: 1.5,
+    sc: 0, want: -1, ro: { x: 0, y: 0, ok: false }
+  };
+  /* ambiances : la galerie 3D, puis les photos d'intérieur (js/photos.js → INTERIEURS) */
+  const SCENES = [{ nom: "Galerie" }].concat(typeof INTERIEURS !== "undefined" ? INTERIEURS : []);
+  const atRoom = $("#atRoom"), atBg = $("#atBg"), atBlur = $("#atBlur"), atArt = $("#atArt"), atArtImg = $("#atArtImg"), atSheen = $("#atSheen");
+  const tmpV = new THREE.Vector3();
+  const fmtPrice = (n) => new Intl.NumberFormat("fr-FR").format(Math.round(n)) + " €";
+  /* les tirages proposés pour une photo (formats, supports, prix, exemplaires restants) */
+  function offerFor(it) {
+    if (!TIR || !it || it.tirage === false || it.world.cfg.tirages === false) return null;
+    const r = it.ratio;
+    const dims = (L) => (r >= 1 ? [L, Math.round(L / r)] : [Math.round(L * r), L]);
+    if (it.unique) {
+      const L = it.unique.grandCote || 150;
+      return [{ id: "unique", nom: "Pièce unique", dims: dims(L), edition: 1, vendus: it.unique.vendu ? 1 : 0,
+        supports: { [it.unique.support || "plexi"]: it.unique.prix || 0 }, unique: true }];
+    }
+    return TIR.formats.map((f) => ({
+      id: f.id, nom: f.nom, dims: dims(f.grandCote), edition: f.edition,
+      vendus: (it.vendus && it.vendus[f.id]) || 0,
+      supports: { ...f.supports, ...((it.prix && it.prix[f.id]) || {}) }
+    }));
+  }
+
+  function buildAtelier() {
+    if (AT.built) return;
+    AT.built = true;
+    const g = AT.group;
+    g.position.y = AY;
+    g.visible = false;
+    scene.add(g);
+    /* mur de galerie : une lumière douce tombe sur l'œuvre et la suit quand elle change de taille */
+    AT.wallU = { uC: { value: new THREE.Vector2(0.45, 1.5) }, uS: { value: new THREE.Vector2(0.9, 0.6) } };
+    const wall = new THREE.Mesh(new THREE.PlaneGeometry(18, 8), new THREE.ShaderMaterial({
+      uniforms: AT.wallU,
+      vertexShader: `varying vec2 vP; void main(){ vP = position.xy + vec2(0.0, 4.0); gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
+      fragmentShader: `
+        uniform vec2 uC; uniform vec2 uS; varying vec2 vP;
+        void main(){
+          vec2 d = (vP - uC) / (uS * vec2(0.75, 0.8) + 0.7);
+          float l = exp(-dot(d, d) * 1.5);
+          float topLight = smoothstep(0.0, 6.0, vP.y);
+          vec3 col = vec3(0.038, 0.038, 0.042) + vec3(0.135, 0.13, 0.122) * l + vec3(0.015) * topLight;
+          gl_FragColor = vec4(col, 1.0);
+        }`
+    }));
+    wall.position.set(0, 4, 0);
+    /* sol sombre, légèrement réfléchissant */
+    const floor = new THREE.Mesh(new THREE.PlaneGeometry(18, 12), new THREE.ShaderMaterial({
+      uniforms: AT.wallU,
+      vertexShader: `varying vec2 vP; void main(){ vP = vec2(position.x, 6.0 - position.y); gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
+      fragmentShader: `
+        uniform vec2 uC; uniform vec2 uS; varying vec2 vP;
+        void main(){
+          float dx = (vP.x - uC.x) / (uS.x * 0.8 + 1.2);
+          float l = exp(-dx * dx * 1.4 - vP.y * vP.y * 0.3);
+          vec3 col = vec3(0.024) + vec3(0.075, 0.072, 0.068) * l;
+          gl_FragColor = vec4(col, 0.86);
+        }`,
+      transparent: true, depthWrite: false
+    }));
+    floor.rotation.x = -Math.PI / 2;
+    floor.position.set(0, 0, 6);
+    floor.renderOrder = 2;
+    /* l'œuvre : plexiglas brillant (reflet qui glisse) ou papier d'art mat avec marge blanche */
+    AT.artU = { uTex: { value: blank }, uPlexi: { value: 1 }, uMarg: { value: AT.marg }, uLight: { value: new THREE.Vector2() }, uRefl: { value: 0 } };
+    const ART_VERT = `varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`;
+    const ART_FRAG = `
+      uniform sampler2D uTex; uniform float uPlexi; uniform vec2 uMarg; uniform vec2 uLight; uniform float uRefl;
+      varying vec2 vUv;
+      void main(){
+        vec2 uv = vUv;
+        vec2 iuv = (uv - uMarg) / (1.0 - 2.0 * uMarg);
+        float inImg = step(0.0, iuv.x) * step(iuv.x, 1.0) * step(0.0, iuv.y) * step(iuv.y, 1.0);
+        vec3 paper = vec3(0.90, 0.89, 0.86);
+        vec3 col = mix(paper, texture2D(uTex, clamp(iuv, 0.0, 1.0)).rgb, inImg);
+        col *= 0.86 + 0.14 * uv.y;
+        float band = uv.x * 0.8 + uv.y * 0.45;
+        float s1 = smoothstep(0.09, 0.0, abs(band - (0.62 + uLight.x * 0.45)));
+        float s2 = smoothstep(0.03, 0.0, abs(band - (0.84 + uLight.x * 0.45)));
+        col += uPlexi * (vec3(1.0) * (s1 * 0.13 + s2 * 0.08) + 0.02);
+        float a = 1.0;
+        if (uRefl > 0.5) a = (1.0 - smoothstep(0.0, 0.45, uv.y)) * 0.16;
+        gl_FragColor = vec4(col, a);
+      }`;
+    AT.art = new THREE.Mesh(quad, new THREE.ShaderMaterial({ uniforms: AT.artU, vertexShader: ART_VERT, fragmentShader: ART_FRAG }));
+    AT.refl = new THREE.Mesh(quad, new THREE.ShaderMaterial({
+      uniforms: { ...AT.artU, uRefl: { value: 1 } }, vertexShader: ART_VERT, fragmentShader: ART_FRAG,
+      transparent: true, depthWrite: false, side: THREE.DoubleSide
+    }));
+    AT.refl.renderOrder = 1;
+    /* épaisseur (tranche du plexiglas ou du support) */
+    AT.edge = new THREE.Mesh(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshBasicMaterial({ color: 0xc4cbcd, transparent: true, opacity: 0.6, fog: false }));
+    /* ombre douce de l'œuvre sur le mur */
+    const sc = document.createElement("canvas"); sc.width = sc.height = 256;
+    const sx = sc.getContext("2d");
+    const grd = sx.createRadialGradient(128, 128, 30, 128, 128, 128);
+    grd.addColorStop(0, "rgba(0,0,0,0.75)"); grd.addColorStop(1, "rgba(0,0,0,0)");
+    sx.fillStyle = grd; sx.fillRect(0, 0, 256, 256);
+    AT.shadow = new THREE.Mesh(quad, new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(sc), transparent: true, depthWrite: false, fog: false }));
+    g.add(wall, floor, AT.refl, AT.shadow, AT.edge, AT.art);
+  }
+
+  function atelierLayout() {
+    const w = AT.cur.w, h = AT.cur.h, t = AT.thick;
+    const cy = Math.max(1.5, h / 2 + 0.42);
+    AT.cy = cy;
+    const ax = AT.ax;
+    AT.art.position.set(ax, cy, t + 0.002); AT.art.scale.set(w, h, 1);
+    /* la tranche s'arrête un peu avant la face avant : jamais par-dessus l'image */
+    AT.edge.position.set(ax, cy, t * 0.4); AT.edge.scale.set(w * 0.999, h * 0.999, t * 0.8);
+    AT.shadow.position.set(ax + 0.05, cy - 0.07, 0.003); AT.shadow.scale.set(w * 1.25 + 0.35, h * 1.3 + 0.35, 1);
+    AT.refl.position.set(ax, -cy, t + 0.002); AT.refl.scale.set(w, -h, 1);
+    AT.wallU.uC.value.set(ax, cy); AT.wallU.uS.value.set(w, h);
+  }
+  /* cadrage : l'œuvre et son mur tiennent à côté du panneau */
+  function applyAtelierView() {
+    const panel = $(".atelier__panel"), narrow = innerWidth / innerHeight < 1;
+    if (narrow) camera.setViewOffset(innerWidth, innerHeight, 0, panel.offsetHeight / 2, innerWidth, innerHeight);
+    else camera.setViewOffset(innerWidth, innerHeight, (panel.offsetWidth / 2) * 0.9, 0, innerWidth, innerHeight);
+  }
+  function atelierCamera(pos, quat) {
+    const narrow = innerWidth / innerHeight < 1, panel = $(".atelier__panel");
+    const tf = Math.tan(THREE.MathUtils.degToRad(camera.fov) / 2);
+    const visW = narrow ? innerWidth : innerWidth - panel.offsetWidth * 0.9;
+    const visH = narrow ? innerHeight - panel.offsetHeight : innerHeight;
+    /* part de l'écran réellement visible (le champ vertical couvre toute la hauteur) */
+    const fw = visW / innerHeight, fh = Math.max(visH, 1) / innerHeight;
+    const tcy = Math.max(1.5, AT.tgt.h / 2 + 0.42), top = Math.max(tcy + AT.tgt.h / 2 + 0.35, 2.2);
+    const sceneW = AT.tgt.w + 1.4;
+    const dist = Math.max((top / (2 * tf * fh)) * 1.12, (sceneW / (2 * tf * fw)) * 1.08, 3);
+    const cx = AT.ax;
+    /* vue fixe : l'œuvre ne bouge pas avec la souris */
+    pos.set(cx, AY + top / 2 + 0.1, dist);
+    euler.set(0, 0, 0);
+    quat.setFromEuler(euler);
+  }
+
+  const atScenes = $("#atScenes");
+  $("#atScenesGroup").hidden = SCENES.length < 2;
+  function renderScenes() {
+    atScenes.innerHTML = "";
+    SCENES.forEach((sc, i) => {
+      const b = document.createElement("button");
+      b.className = i === (AT.want >= 0 ? AT.want : AT.sc) ? "is-active" : "";
+      b.style.backgroundImage = sc.image ? `url("${encodeURI(sc.image)}")` : "radial-gradient(circle at 50% 40%, #3a3835, #0d0d0e 70%)";
+      b.innerHTML = `<span>${sc.nom}</span>`;
+      b.dataset.cursor = sc.nom;
+      b.setAttribute("aria-label", "Ambiance : " + sc.nom);
+      b.addEventListener("click", () => setScene(i));
+      atScenes.appendChild(b);
+    });
+  }
+  /* changer de pièce : fondu, chargement de la photo, puis l'œuvre réapparaît au mur */
+  let sceneTok = 0;
+  function setScene(i, instant) {
+    const sc = SCENES[i];
+    if (!sc || (i === AT.sc && AT.want < 0 && !instant)) return;
+    const tok = ++sceneTok;
+    AT.want = i; renderScenes();
+    const show = () => {
+      if (tok !== sceneTok) return;
+      AT.sc = i; AT.want = -1; AT.ro.ok = false;
+      $("#atelier").classList.toggle("is-clair", !!sc.clair);
+      /* pièce claire : le flou autour reste clair, comme si le mur continuait */
+      atBlur.style.filter = sc.clair ? "blur(50px) brightness(.88) saturate(.9)" : "";
+      atRoom.classList.toggle("is-on", !!sc.image);
+      atRoom.classList.remove("is-swap");
+      renderScenes();
+    };
+    if (!sc.image) { atRoom.classList.add("is-swap"); setTimeout(show, instant ? 0 : 200); return; }
+    const load = () => {
+      if (tok !== sceneTok) return;
+      const im = new Image();
+      im.onload = im.onerror = () => {
+        if (tok !== sceneTok) return;
+        atBg.src = im.src; atBlur.src = im.src;
+        (atBg.decode ? atBg.decode() : Promise.resolve()).catch(() => {}).then(show);
+      };
+      im.src = encodeURI(sc.image);
+    };
+    if (atRoom.classList.contains("is-on") && !instant) { atRoom.classList.add("is-swap"); setTimeout(load, 450); }
+    else load();
+  }
+  /* l'œuvre dans la photo : même échelle que la pièce (largeur réelle connue) */
+  function layoutRoom(f) {
+    const sc = SCENES[AT.sc], iw = atBg.naturalWidth, ih = atBg.naturalHeight;
+    if (!sc || !sc.image || !iw) return null;
+    const panel = $(".atelier__panel"), narrow = innerWidth / innerHeight < 1;
+    const visW = narrow ? innerWidth : innerWidth - panel.offsetWidth;
+    const visH = narrow ? innerHeight - panel.offsetHeight : innerHeight;
+    /* la photo de la pièce est montrée en entier dans la partie libre de l'écran (à côté du panneau,
+       ou au-dessus sur téléphone) : jamais recadrée ni trop agrandie, donc nette ;
+       une copie floutée de la même photo habille le reste de l'écran */
+    const top0 = narrow ? 64 : 120, bot0 = 56, side0 = narrow ? 16 : 60, dimR = 110;   /* place pour le menu et les cotes */
+    let k = Math.min(visW / iw, visH / ih) * 1.03;
+    /* une grande œuvre doit toujours tenir entière à l'écran : sinon on « recule » (la pièce rapetisse) */
+    k = Math.min(k, ((visH - top0 - bot0) * sc.largeur) / (AT.cur.h * iw), ((visW - 2 * side0 - dimR) * sc.largeur) / (AT.cur.w * iw));
+    /* …et le meuble sous l'œuvre (canapé, console) reste toujours visible en entier */
+    k = Math.min(k, (visH - top0) / ((AT.cur.h * iw) / sc.largeur + (1 - (sc.basMax || 1)) * ih));
+    const W2 = iw * k, H2 = ih * k, pxm = W2 / sc.largeur;
+    const aw = AT.cur.w * pxm, ah = AT.cur.h * pxm;
+    let cx = sc.x * W2;
+    /* réglage de hauteur propre à un format (en mètres réels, vers le haut), avec transition douce */
+    const fid = AT.offer && AT.offer[AT.fi] ? AT.offer[AT.fi].id : "";
+    AT.lift = lerp(AT.lift || 0, (sc.monter && sc.monter[fid]) || 0, f(0.1));
+    let cy = sc.y * H2 - AT.lift * pxm;
+    const maxB = (sc.basMax || 1) * H2;
+    if (cy + ah / 2 > maxB) cy = maxB - ah / 2;
+    /* objets à ne pas recouvrir (sculpture, lampe…) : l'œuvre glisse sur le côté, juste ce qu'il faut */
+    if (sc.eviter) {
+      const pad = 0.06 * pxm;   /* 6 cm d'air entre l'œuvre et l'objet */
+      for (let n = 0; n < 2; n++) for (const z of sc.eviter) {
+        const x0 = z[0] * W2 - pad, y0 = z[1] * H2 - pad, x1 = z[2] * W2 + pad, y1 = z[3] * H2 + pad;
+        if (cx + aw / 2 <= x0 || cx - aw / 2 >= x1 || cy + ah / 2 <= y0 || cy - ah / 2 >= y1) continue;
+        const toR = x1 + aw / 2, toL = x0 - aw / 2;   /* positions possibles à droite / à gauche de l'objet */
+        const okR = toR + aw / 2 <= W2, okL = toL - aw / 2 >= 0;
+        if (okR && (!okL || toR - cx <= cx - toL)) cx = toR; else if (okL) cx = toL;
+      }
+    }
+    /* centrée dans la zone libre ; si elle déborde un peu, on garde l'œuvre en vue */
+    const place = (span, size, c) => (size <= span ? (span - size) / 2 : Math.min(0, Math.max(span - size, span / 2 - c)));
+    let tx = place(visW, W2, cx), ty = place(visH, H2, sc.vue == null ? cy : sc.vue * H2);
+    /* l'œuvre dépasse du haut de la photo : la pièce reste posée en bas de l'écran, le mur se prolonge au-dessus */
+    if (cy - ah / 2 < 0 && H2 < visH) ty = visH - H2;
+    /* l'œuvre et ses cotes restent dans l'écran (sous le menu, à côté du panneau) */
+    tx = clamp(tx, side0 - (cx - aw / 2), Math.max(side0 - (cx - aw / 2), visW - side0 - dimR - (cx + aw / 2)));
+    ty = clamp(ty, top0 - (cy - ah / 2), Math.max(top0 - (cy - ah / 2), visH - bot0 - (cy + ah / 2)));
+    if (!AT.ro.ok) { AT.ro.x = tx; AT.ro.y = ty; AT.ro.ok = true; }
+    AT.ro.x = lerp(AT.ro.x, tx, f(0.08)); AT.ro.y = lerp(AT.ro.y, ty, f(0.08));
+    /* positions arrondies au pixel : image nette et parfaitement immobile */
+    const ox = Math.round(AT.ro.x), oy = Math.round(AT.ro.y);
+    atBg.style.width = Math.round(W2) + "px";
+    atBg.style.transform = `translate3d(${ox}px, ${oy}px, 0)`;
+    const L = Math.round(ox + cx - aw / 2), T = Math.round(oy + cy - ah / 2);
+    const pl = AT.artU.uPlexi.value;
+    atArt.style.width = Math.round(aw) + "px"; atArt.style.height = Math.round(ah) + "px";
+    atArt.style.transform = `translate3d(${L}px, ${T}px, 0)`;
+    atArt.style.padding = `${(AT.marg.y * ah).toFixed(1)}px ${(AT.marg.x * aw).toFixed(1)}px`;
+    atArt.style.boxShadow = `0 ${(pxm * (0.008 + 0.012 * pl)).toFixed(1)}px ${(pxm * (0.025 + 0.03 * pl)).toFixed(1)}px rgba(0,0,0,${(0.22 + 0.12 * pl).toFixed(2)}), 0 ${(pxm * 0.002).toFixed(1)}px ${(pxm * 0.004).toFixed(1)}px rgba(0,0,0,.28)`;
+    atArt.style.filter = `brightness(${sc.lumiere || 1})`;
+    atSheen.style.opacity = pl.toFixed(3);
+    atSheen.style.backgroundPosition = `${(50 + AT.artU.uLight.value.x * 40).toFixed(1)}% 0`;
+    const gap = Math.max(12, pxm * 0.06);
+    /* pas la place sous l'œuvre (objets posés sur le meuble) : la cote de largeur passe au-dessus */
+    const up = T + ah + gap + 34 > oy + maxB;
+    return { L, T, aw, ah, gap, up };
+  }
+
+  const atFormats = $("#atFormats"), atSupports = $("#atSupports");
+  function renderAtelier() {
+    const o = AT.offer, fmt = o[AT.fi];
+    atFormats.innerHTML = "";
+    o.forEach((fo, i) => {
+      const b = document.createElement("button");
+      b.className = (i === AT.fi ? "is-active" : "") + (fo.vendus >= fo.edition ? " is-out" : "");
+      b.innerHTML = `<b>${fo.nom}</b><small>${fo.dims[0]} × ${fo.dims[1]} cm</small>`;
+      b.dataset.cursor = fo.nom;
+      b.addEventListener("click", () => {
+        AT.fi = i;
+        if (!(AT.si in o[i].supports)) AT.si = Object.keys(o[i].supports)[0];
+        renderAtelier();
+      });
+      atFormats.appendChild(b);
+    });
+    atSupports.innerHTML = "";
+    Object.keys(fmt.supports).forEach((k) => {
+      const b = document.createElement("button");
+      b.className = k === AT.si ? "is-active" : "";
+      b.innerHTML = `<b>${(TIR.supports[k] && TIR.supports[k].nom) || k}</b><small>${fmtPrice(fmt.supports[k])}</small>`;
+      b.dataset.cursor = "Choisir";
+      b.addEventListener("click", () => { AT.si = k; renderAtelier(); });
+      atSupports.appendChild(b);
+    });
+    $("#atSupportDetail").textContent = (TIR.supports[AT.si] && TIR.supports[AT.si].detail) || "";
+    const left = fmt.edition - fmt.vendus, total = o.reduce((n, x) => n + x.edition, 0);
+    $("#atEdition").innerHTML = fmt.unique
+      ? (left > 0 ? "Pièce unique<br><em>Un seul tirage au monde</em>" : "Pièce unique — <em>déjà acquise</em>")
+      : left > 0
+        ? `N° ${pad(fmt.vendus + 1)} / ${pad(fmt.edition)}<br><em>${left} exemplaire${left > 1 ? "s" : ""} disponible${left > 1 ? "s" : ""} · ${total} au total, tous formats</em>`
+        : "Édition épuisée dans ce format";
+    AT.price = fmt.supports[AT.si] || 0;
+    $("#atBuy").disabled = left <= 0;
+    $("#atProvisoire").hidden = !TIR.provisoire;
+    $("#atNote").textContent = TIR.mentions || "";
+    AT.tgt.w = fmt.dims[0] / 100; AT.tgt.h = fmt.dims[1] / 100;
+    const plexi = AT.si === "plexi";
+    AT.tgtPlexi = plexi ? 1 : 0;
+    AT.tgtThick = plexi ? 0.03 : 0.008;
+    AT.tgtMarg.set(0, 0);   /* plexiglas comme tirage d'art : image à fond perdu, sans marge blanche */
+    $("#dimW b").textContent = `${fmt.dims[0]} cm`;
+    $("#dimH b").textContent = `${fmt.dims[1]} cm`;
+  }
+  function updateAtelier(dt, f) {
+    AT.cur.w = lerp(AT.cur.w, AT.tgt.w, f(0.1));
+    AT.cur.h = lerp(AT.cur.h, AT.tgt.h, f(0.1));
+    AT.thick = lerp(AT.thick, AT.tgtThick, f(0.1));
+    AT.marg.lerp(AT.tgtMarg, f(0.12));
+    AT.artU.uPlexi.value = lerp(AT.artU.uPlexi.value, AT.tgtPlexi, f(0.1));
+    AT.edge.material.opacity = 0.3 + 0.35 * AT.artU.uPlexi.value;
+    AT.artU.uTex.value = (AT.it && (AT.it.hiTex || AT.it.lowTex)) || blank;
+    const lx = 0.15;   /* reflet du plexiglas fixe (il ne glisse plus avec la souris) */
+    AT.artU.uLight.value.x = lerp(AT.artU.uLight.value.x, lx, f(0.06));
+    atelierLayout();
+    AT.shown = lerp(AT.shown, AT.price, f(0.12));
+    if (Math.abs(AT.shown - AT.price) < 0.5) AT.shown = AT.price;
+    $("#atPrice").textContent = fmtPrice(AT.shown);
+    /* cotes de l'œuvre, placées sur l'écran comme sur un plan */
+    const rm = layoutRoom(f);
+    if (rm) {
+      const dW = $("#dimW"), dH = $("#dimH");
+      dW.classList.toggle("is-up", rm.up);
+      dW.style.transform = `translate3d(${rm.L}px, ${rm.up ? rm.T - rm.gap : rm.T + rm.ah + rm.gap}px, 0)`; dW.style.width = `${rm.aw}px`;
+      dH.style.transform = `translate3d(${(rm.L + rm.aw + rm.gap).toFixed(1)}px, ${rm.T.toFixed(1)}px, 0)`; dH.style.height = `${rm.ah.toFixed(1)}px`;
+      return;
+    }
+    const P = (x, y, z) => { tmpV.set(x, AY + y, z).project(camera); return [((tmpV.x + 1) / 2) * innerWidth, ((1 - tmpV.y) / 2) * innerHeight]; };
+    const w = AT.cur.w, h = AT.cur.h, ax = AT.ax, cy = AT.cy, z = AT.thick;
+    const l = P(ax - w / 2, cy - h / 2 - 0.12, z), r = P(ax + w / 2, cy - h / 2 - 0.12, z);
+    const dW = $("#dimW"); dW.style.transform = `translate3d(${l[0].toFixed(1)}px, ${l[1].toFixed(1)}px, 0)`; dW.style.width = `${(r[0] - l[0]).toFixed(1)}px`;
+    const t = P(ax + w / 2 + 0.12, cy + h / 2, z), b = P(ax + w / 2 + 0.12, cy - h / 2, z);
+    const dH = $("#dimH"); dH.style.transform = `translate3d(${t[0].toFixed(1)}px, ${t[1].toFixed(1)}px, 0)`; dH.style.height = `${(b[1] - t[1]).toFixed(1)}px`;
+  }
+
+  /* fondu au noir pour entrer et sortir de l'Atelier */
+  const fadeEl = $("#fade");
+  function fadeThrough(cb) {
+    fadeEl.classList.add("is-on");
+    setTimeout(() => { cb(); setTimeout(() => fadeEl.classList.remove("is-on"), 60); }, 430);
+  }
+  /* accroche une œuvre (keep : garder le format et le support déjà choisis, si l'œuvre les propose) */
+  function atelierShow(it, keep) {
+    const offer = offerFor(it);
+    if (!offer) return false;
+    const prevFmt = keep && AT.offer ? AT.offer[AT.fi].id : "moyen", prevSup = keep ? AT.si : "";
+    const prevIt = AT.it;
+    AT.it = it; AT.offer = offer;
+    AT.fi = offer.findIndex((o) => o.id === prevFmt);
+    if (AT.fi < 0) AT.fi = Math.max(0, offer.findIndex((o) => o.id === "moyen"));
+    AT.si = prevSup in offer[AT.fi].supports ? prevSup : Object.keys(offer[AT.fi].supports)[0];
+    if (prevIt && prevIt !== it && prevIt !== focusItem) dropHi(prevIt);
+    loadHi(it);
+    /* la nouvelle photo apparaît en fondu une fois chargée */
+    if (atArtImg.getAttribute("src") !== it.url) {
+      atArt.classList.add("is-loading");
+      atArtImg.onload = atArtImg.onerror = () => atArt.classList.remove("is-loading");
+      atArtImg.src = it.url;
+    }
+    $("#atTitle").textContent = it.titre || "";
+    $("#atMeta").textContent = [W.nom, it.lieu, it.annee].filter(Boolean).join("  ·  ");
+    $("#atConfirm").classList.remove("is-on");
+    renderAtelier();
+    return true;
+  }
+  /* œuvre précédente / suivante parmi celles qui sont en vente */
+  function atelierStep(d) {
+    if (!AT.it) return;
+    const n = W.items.length;
+    for (let k = 1; k < n; k++) {
+      const it = W.items[(AT.it.index + d * k + n * k) % n];
+      if (offerFor(it)) { atelierShow(it, true); return; }
+    }
+  }
+  function openAtelier(it) {
+    if (mode !== "focus" || !it) return;
+    if (!offerFor(it)) return;
+    buildAtelier();
+    fadeThrough(() => {
+      atelierShow(it, false);
+      if (!AT.opened) { AT.opened = true; if (SCENES.length > 1) AT.sc = -1; }
+      if (AT.sc < 0) setScene(1, true); else { AT.ro.ok = false; renderScenes(); }
+      mode = "atelier";
+      document.body.classList.add("is-atelier");
+      $("#atelier").setAttribute("aria-hidden", "false");
+      $("#atConfirm").classList.remove("is-on");
+      W.group.visible = false;
+      AT.group.visible = true;
+      renderAtelier();
+      AT.cur.w = AT.tgt.w; AT.cur.h = AT.tgt.h; AT.thick = AT.tgtThick; AT.marg.copy(AT.tgtMarg);
+      AT.artU.uPlexi.value = AT.tgtPlexi; AT.shown = AT.price;
+      atelierLayout();
+      applyAtelierView();
+      atelierCamera(camTargetPos, camTargetQuat);
+      camera.position.copy(camTargetPos); camera.quaternion.copy(camTargetQuat);
+      chime();
+    });
+  }
+  function closeAtelier(instant) {
+    if (mode !== "atelier") return;
+    const done = () => {
+      AT.group.visible = false;
+      W.group.visible = true;
+      camera.clearViewOffset();
+      document.body.classList.remove("is-atelier");
+      $("#atelier").setAttribute("aria-hidden", "true");
+      $("#atConfirm").classList.remove("is-on");
+      mode = "focus";
+      /* une autre œuvre a été choisie dans l'Atelier : on revient devant celle-ci */
+      if (AT.it && AT.it !== focusItem) {
+        openFocus(AT.it);
+        current = prevCurrent = target;
+        camera.position.z = CAM_START - current;
+        /* les photos autour sont déjà là (pas d'effet d'apparition) */
+        for (const it of W.items) {
+          const ahead = camera.position.z - it.z;
+          if ((it.lowTex || it.hiTex) && ahead < 24 && ahead > -6) { it.revealT = 1; it.u.uReveal.value = 1; }
+        }
+        AT.it.revealT = 1; AT.it.u.uReveal.value = 1;
+      }
+      focusPose(camTargetPos, camTargetQuat);
+      camera.position.copy(camTargetPos); camera.quaternion.copy(camTargetQuat);
+    };
+    if (instant) done(); else fadeThrough(done);
+  }
+  $("#focusBuy").addEventListener("click", () => openAtelier(focusItem));
+  $("#atClose").addEventListener("click", () => closeAtelier());
+  $("#atBack").addEventListener("click", () => $("#atConfirm").classList.remove("is-on"));
+  /* « Acquérir » : récapitulatif + réservation par e-mail (en attendant le paiement en ligne) */
+  $("#atBuy").addEventListener("click", () => {
+    const it = AT.it, fmt = AT.offer[AT.fi], sup = (TIR.supports[AT.si] && TIR.supports[AT.si].nom) || AT.si;
+    const ed = fmt.unique ? "Pièce unique" : `N° ${pad(fmt.vendus + 1)} / ${pad(fmt.edition)}`;
+    $("#atRecap").innerHTML = `${it.titre || ""} — ${fmt.nom}, ${fmt.dims[0]} × ${fmt.dims[1]} cm<br>${sup} · ${fmtPrice(AT.price)}<small>${W.nom} · ${ed}</small>`;
+    const body = [
+      "Bonjour,", "", "Je souhaite acquérir le tirage suivant :",
+      `- Œuvre : ${it.titre || ""} (${[W.nom, it.lieu].filter(Boolean).join(", ")})`,
+      `- Format : ${fmt.nom} — ${fmt.dims[0]} × ${fmt.dims[1]} cm`,
+      `- Support : ${sup}`,
+      `- Édition : ${ed}`,
+      `- Prix indiqué : ${fmtPrice(AT.price)}`,
+      "", "Mes coordonnées :", "- Nom :", "- Adresse de livraison :", "- Téléphone :", "", "Merci !"
+    ].join("\n");
+    $("#atMail").href = `mailto:${CONTACT_MAIL}?subject=${encodeURIComponent(`Acquisition — ${it.titre || "tirage"}`)}&body=${encodeURIComponent(body)}`;
+    $("#atConfirm").classList.add("is-on");
+  });
+
   /* ---------- 10. Boucle d'animation ---------- */
   const nowChapter = $("#nowChapter"), nowTitle = $("#nowTitle"), coordZ = $("#coordZ"), coordPct = $("#coordPct");
   let lastTitle = "", lastChapter = -2;
@@ -1603,6 +2092,17 @@
   const euler = new THREE.Euler(), tmpN = new THREE.Vector3(), tmpR = new THREE.Vector3();
   camera.position.set(0, 0, CAM_START - current);
   let last = performance.now();
+
+  /* cadrage de la caméra devant la photo ouverte (avec le zoom en cours) */
+  function focusPose(pos, quat) {
+    const m = focusItem.mesh;
+    const fr = focusFrame(focusItem);
+    tmpN.set(0, 0, 1).applyQuaternion(m.quaternion);
+    tmpR.set(1, 0, 0).applyQuaternion(m.quaternion);
+    pos.copy(m.position).addScaledVector(tmpN, fr.dist / zoom.k).addScaledVector(tmpR, zoom.x);
+    pos.y += zoom.y - (focusItem.h3 * 0.08) / zoom.k;
+    quat.copy(m.quaternion);
+  }
 
   function setNowTitle(t) {
     if (t === lastTitle) return;
@@ -1669,7 +2169,9 @@
     if (pendingFocus && Math.abs(current - target) < 0.2) { openFocus(pendingFocus); pendingFocus = null; }
 
     /* caméra */
-    if (inHub) {
+    if (mode === "atelier" || AT.idx) {
+      atelierCamera(camTargetPos, camTargetQuat);
+    } else if (inHub) {
       if (hub.dive) {
         /* plongée vers l'univers choisi */
         const c = hub.dive.c;
@@ -1680,16 +2182,10 @@
       euler.set(mouse.ny * 0.03, -mouse.nx * 0.05, 0);
       camTargetQuat.setFromEuler(euler);
     } else if (mode === "focus" && focusItem) {
-      const m = focusItem.mesh;
       zoom.k = lerp(zoom.k, zoom.tk, f(0.22));
       zoom.x = lerp(zoom.x, zoom.tx, f(0.3));
       zoom.y = lerp(zoom.y, zoom.ty, f(0.3));
-      const fr = focusFrame(focusItem);
-      tmpN.set(0, 0, 1).applyQuaternion(m.quaternion);
-      tmpR.set(1, 0, 0).applyQuaternion(m.quaternion);
-      camTargetPos.copy(m.position).addScaledVector(tmpN, fr.dist / zoom.k).addScaledVector(tmpR, zoom.x);
-      camTargetPos.y += zoom.y - (focusItem.h3 * 0.08) / zoom.k;
-      camTargetQuat.copy(m.quaternion);
+      focusPose(camTargetPos, camTargetQuat);
     } else {
       /* le relief suit la souris, sauf en arrivant au bout : l'épilogue doit être pile de face */
       const par = 1 - smooth(W.MAX_S - 4, W.MAX_S - 0.4, current);
@@ -1697,9 +2193,10 @@
       euler.set(mouse.ny * 0.045 * par, -mouse.nx * 0.075 * par, -velN * 0.02 * motion);
       camTargetQuat.setFromEuler(euler);
     }
-    const ck = mode === "focus" ? f(zoom.tk > 1.01 ? 0.25 : 0.08) : f(0.14);
+    const ck = mode === "focus" ? f(zoom.tk > 1.01 ? 0.25 : 0.08) : mode === "atelier" || AT.idx ? f(0.08) : f(0.14);
     camera.position.lerp(camTargetPos, ck);
     camera.quaternion.slerp(camTargetQuat, ck);
+    if (mode === "atelier" || AT.idx) updateAtelier(dt, f);
 
     /* survol */
     let hit = null;
@@ -1828,6 +2325,7 @@
     postMat.uniforms.uRes.value.set(innerWidth * PR, innerHeight * PR);
     worlds.forEach(layoutWorld);
     layoutHub();
+    if (mode === "atelier" || AT.idx) applyAtelierView();
     /* l'épilogue 3D recopie la mise en page de l'écran : on le redessine quand la taille change */
     clearTimeout(epiTimer);
     epiTimer = setTimeout(() => { if (fontsReady) worlds.forEach(buildEpilogue); }, 300);
@@ -1852,6 +2350,7 @@
     world: (i) => { switchWorld(worlds[i]); },
     audioTracks: () => (audio ? [...audio.tracks.values()] : []),
     audioInfo: () => (audio ? [...audio.tracks.entries()].map(([k, t]) => `${k.split('/').pop()} volume ${t.g.gain.value.toFixed(2)} ${t.el.paused ? 'en pause' : 'joue'}`).join(' | ') : 'pas de son'),
+    atelier: () => openAtelier(focusItem),
     zoomInfo: () => ({ k: +zoom.k.toFixed(2), tk: +zoom.tk.toFixed(2), x: +zoom.tx.toFixed(3), y: +zoom.ty.toFixed(3), mode }),
     info: () => ({ world: W.nom, MAX_S: W.MAX_S, current, target, mode, entered, loaded: doneCount, total: totalCount, errors: worlds.flatMap((w) => w.items.filter((i) => i.state === "error").map((i) => i.url)) }),
     get items() { return W.items; },

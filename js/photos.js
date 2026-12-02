@@ -226,6 +226,62 @@ const CHAPITRES_VOYAGES = [
 /* Doublon laissé de côté : BENH3206-Modifier.jpg (très proche de BENH3205-Modifier.jpg) */
 
 /* =========================================================
+   TIRAGES — L'ATELIER
+   ⚠ Tailles et prix PROVISOIRES : à remplacer par les vrais.
+   - Chaque œuvre est éditée à 30 exemplaires au total, répartis entre les formats
+     (20 petits + 8 moyens + 2 grands), signés et numérotés.
+   - grandCote : longueur du plus grand côté, en cm (l'autre côté suit la forme de la photo).
+   - supports : prix en euros pour chaque support possible dans ce format.
+   Pour une photo précise, on peut ajouter dans sa ligne (en haut du fichier) :
+       vendus: { petit: 3, moyen: 1 }            → exemplaires déjà vendus
+       unique: { grandCote: 150, prix: 3500 }    → pièce unique (un seul tirage, grand plexiglas)
+       tirage: false                             → pas en vente
+   ========================================================= */
+const TIRAGES = {
+  provisoire: true,   /* true = affiche « prix indicatifs » dans l'Atelier */
+  /* true = Atelier CACHÉ : le bouton « Acquérir un tirage » n'apparaît que si on ouvre le site
+     avec ?atelier à la fin de l'adresse (ex. …/Ben_H_photography/?atelier). L'appareil s'en souvient ensuite ;
+     ?atelier=off le recache. Mettre false le jour de l'ouverture de la boutique. */
+  cache: true,
+  formats: [
+    { id: "petit", nom: "Petit", grandCote: 45, edition: 20, supports: { papier: 90 } },
+    { id: "moyen", nom: "Moyen", grandCote: 90, edition: 8, supports: { plexi: 690, papier: 290 } },
+    { id: "grand", nom: "Grand", grandCote: 150, edition: 2, supports: { plexi: 2900 } }
+  ],
+  supports: {
+    plexi: { nom: "Plexiglas", detail: "Tirage contrecollé sous plexiglas, dos aluminium. Profondeur et éclat." },
+    papier: { nom: "Tirage d'art", detail: "Papier fine art mat, imprimé à fond perdu (sans marge)." }
+  },
+  mentions: "Signé et numéroté · certificat d'authenticité · livraison en France métropolitaine"
+};
+
+/* =========================================================
+   INTÉRIEURS — l'œuvre accrochée dans une vraie pièce (Atelier)
+   Photos prises bien de face, tableaux existants effacés
+   (originaux dans photos/interieurs/, copies via outils/interieurs/preparer.ps1).
+   - largeur : largeur réelle (en mètres) que couvre toute la photo, au niveau du mur.
+     Se calcule avec un objet connu : ex. canapé de 2,60 m qui occupe 47 % de la photo → 2,60 / 0,47 = 5,5
+   - x, y    : centre de l'œuvre, en fraction de la photo (0 = gauche/haut, 1 = droite/bas)
+   - basMax  : l'œuvre ne descend jamais plus bas que cette ligne (haut du canapé, de la console…)
+   - vue     : hauteur (fraction) mise au centre de l'écran, pour voir l'œuvre ET les meubles
+   - clair   : mur clair → cotes écrites en sombre
+   - lumiere : luminosité de l'œuvre pour coller à l'éclairage de la pièce (1 = normale)
+   - eviter  : (facultatif) objets que l'œuvre ne doit jamais recouvrir, en rectangles
+               [gauche, haut, droite, bas] (fractions de la photo) : l'œuvre se décale sur le côté
+   - monter  : (facultatif) remonter un format, en mètres réels. Ex. { grand: 0.15 } = grand format 15 cm plus haut
+               (formats : petit, moyen, grand)
+   La « Galerie » (mur sombre en 3D) est toujours proposée en plus.
+   ========================================================= */
+const INTERIEURS = [
+  { nom: "Salon", image: "photos-web/interieurs/salon-luxe.jpg", largeur: 14, x: 0.5185, y: 0.45, basMax: 0.598, vue: 0.45, clair: true, lumiere: 0.95 },
+  { nom: "Noir & or", image: "photos-web/interieurs/salon-noir-or.jpg", largeur: 4.75, x: 0.51, y: 0.40, basMax: 0.60, vue: 0.52, clair: true, lumiere: 0.96 },
+  { nom: "Console", image: "photos-web/interieurs/console-bois.jpg?v=2", largeur: 2.7, x: 0.43, y: 0.515, basMax: 0.738, vue: 0.655, clair: true, lumiere: 1,
+    monter: { grand: 0.15 },                 /* le grand format 15 cm plus haut */
+    eviter: [[0.025, 0.703, 0.215, 0.883],   /* la sculpture en forme d'arbre */
+             [0.92, 0.593, 1, 1]] }          /* l'étagère et le vase rouge à droite */
+];
+
+/* =========================================================
    LES UNIVERS (l'ordre = l'ordre dans le menu « Univers »)
    style : "couloir" (galerie noire), "ecrin" (objets sous projecteur) ou "voyage" (couloir aux tons chauds)
    ========================================================= */
