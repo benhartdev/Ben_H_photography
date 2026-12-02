@@ -43,3 +43,7 @@ dessinées avec la police BankGothic Md BT installée sur le PC. La police elle-
 jamais publiée (licence). Après avoir renommé un chapitre dans `js/photos.js`, redessine-les :
 
     sh outils/titres/generer.sh
+
+## Musiques originales
+`son-originaux/` garde les versions complètes des musiques (non publiées sur GitHub).
+Le site utilise les versions de `son/` (par exemple `perspectives-25min.mp3`, coupée à 25 min).

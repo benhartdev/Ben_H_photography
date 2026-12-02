@@ -1007,20 +1007,41 @@
     const key = list.join("|");
     if (audio.tracks.has(key)) return audio.tracks.get(key);
     const el = new Audio();
-    el.loop = list.length === 1;
+    el.loop = false;   /* la boucle est gérée ici, pour pouvoir faire des fondus */
     el.preload = "auto";
     el.src = encodeURI(list[0]);
     const g = audio.ctx.createGain(); g.gain.value = 0;
-    audio.ctx.createMediaElementSource(el).connect(g);
+    /* « fin » : fondu de sortie sur les dernières secondes de chaque morceau, puis fondu d'entrée */
+    const fin = audio.ctx.createGain(); fin.gain.value = 1;
+    audio.ctx.createMediaElementSource(el).connect(fin);
+    fin.connect(g);
     g.connect(audio.filter);
-    const t = { el, g, ok: true, stop: null, list, i: 0, fails: 0 };
+    const t = { el, g, fin, ok: true, stop: null, list, i: 0, fails: 0, fadingOut: false };
     const playing = () => soundOn && t === trackFor(W) && t.ok;
+    const FADE = 3;
+    el.addEventListener("timeupdate", () => {
+      if (t.fadingOut || !el.duration || !isFinite(el.duration)) return;
+      const left = el.duration - el.currentTime;
+      if (left < FADE) {
+        t.fadingOut = true;
+        const now = audio.ctx.currentTime;
+        fin.gain.cancelScheduledValues(now);
+        fin.gain.setValueAtTime(fin.gain.value, now);
+        fin.gain.linearRampToValueAtTime(0, now + Math.max(0.2, left));
+      }
+    });
     const next = () => {
-      t.i = (t.i + 1) % list.length;
-      el.src = encodeURI(list[t.i]);
+      if (list.length === 1) el.currentTime = 0;
+      else { t.i = (t.i + 1) % list.length; el.src = encodeURI(list[t.i]); }
+      /* reprise en fondu */
+      const now = audio.ctx.currentTime;
+      fin.gain.cancelScheduledValues(now);
+      fin.gain.setValueAtTime(0, now);
+      fin.gain.linearRampToValueAtTime(1, now + 2.5);
+      t.fadingOut = false;
       if (playing()) el.play().catch(() => {});
     };
-    /* morceau fini : on passe au suivant */
+    /* morceau fini : on passe au suivant (ou on reprend le même) */
     el.addEventListener("ended", next);
     /* fichier introuvable : on le saute ; si aucun ne fonctionne, ambiance générée */
     el.addEventListener("error", () => {
@@ -1829,6 +1850,7 @@
     worlds: openWorlds,
     teleport: (i) => teleport(worlds[i]),
     world: (i) => { switchWorld(worlds[i]); },
+    audioTracks: () => (audio ? [...audio.tracks.values()] : []),
     audioInfo: () => (audio ? [...audio.tracks.entries()].map(([k, t]) => `${k.split('/').pop()} volume ${t.g.gain.value.toFixed(2)} ${t.el.paused ? 'en pause' : 'joue'}`).join(' | ') : 'pas de son'),
     zoomInfo: () => ({ k: +zoom.k.toFixed(2), tk: +zoom.tk.toFixed(2), x: +zoom.tx.toFixed(3), y: +zoom.ty.toFixed(3), mode }),
     info: () => ({ world: W.nom, MAX_S: W.MAX_S, current, target, mode, entered, loaded: doneCount, total: totalCount, errors: worlds.flatMap((w) => w.items.filter((i) => i.state === "error").map((i) => i.url)) }),

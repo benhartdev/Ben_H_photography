@@ -14,3 +14,6 @@ desktop.ini
 *.otf
 *.woff
 *.woff2
+
+# Musiques originales (non publiées)
+son-originaux/
