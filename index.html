@@ -12,7 +12,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,300;0,400;1,300;1,400&family=Inter:wght@300;400&family=IBM+Plex+Mono:wght@300;400&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="css/style.css?v=13">
+  <link rel="stylesheet" href="css/style.css?v=17">
 </head>
 <body class="is-loading">
 
@@ -80,6 +80,20 @@
       <span><b id="coordPct">000</b> %</span>
     </div>
   </footer>
+
+  <!-- ===== Couloir de l'Atelier : retour à l'œuvre, et fin du couloir ===== -->
+  <button class="shop-back" id="shopBack" data-cursor="Retour">← Revenir à l'œuvre</button>
+  <section class="shop-end" id="shopEnd" aria-hidden="true">
+    <div class="shop-end__inner">
+      <p class="about__kicker">L'Atelier — tirages d'art</p>
+      <h2 class="shop-end__title" id="shopEndTitle"></h2>
+      <p class="shop-end__text">Choisissez le format, le support et la pièce, puis réservez votre tirage.</p>
+      <div class="about__actions">
+        <button class="about__next" id="shopEndConfig" data-cursor="Configurer">Configurer mon tirage →</button>
+        <button class="about__restart" id="shopEndBack" data-cursor="Retour">← Revenir à l'œuvre</button>
+      </div>
+    </div>
+  </section>
 
   <!-- ===== Photo ouverte ===== -->
   <div class="focus" id="focus" aria-hidden="true">
@@ -203,8 +217,8 @@
   <!-- Bibliothèque 3D (Three.js) -->
   <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
   <!-- La liste de tes photos -->
-  <script src="js/photos.js?v=13"></script>
+  <script src="js/photos.js?v=17"></script>
   <!-- L'expérience -->
-  <script src="js/main.js?v=13"></script>
+  <script src="js/main.js?v=17"></script>
 </body>
 </html>

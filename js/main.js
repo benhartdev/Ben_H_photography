@@ -499,13 +499,13 @@
       { text: w.sousTitre, font: `300 60px ${SERIF}`, color: I + ".7)", y: 800 }
     ], 8.6, 4.3, -3, img("intro.png"));
     w.chapters.forEach((c) => textPlane(w, [
-      { text: `CHAPITRE ${ROMAN[c.index] || c.index + 1}`, font: `300 34px ${MONO}`, color: A + ".7)", spacing: "14px", y: 300 },
+      { text: w.cfg.shop ? "FORMAT" : `CHAPITRE ${ROMAN[c.index] || c.index + 1}`, font: `300 34px ${MONO}`, color: A + ".7)", spacing: "14px", y: 300 },
       { rule: 90, color: A + ".45)", y: 350 },
       { text: c.titre, font: `italic 300 240px ${SERIF}`, color: I + "1)", y: 530, maxW: 1880 },
       { text: c.sousTitre, font: `300 64px ${SERIF}`, color: I + ".72)", y: 720 },
-      { text: `${pad(c.items.length)} ${w.ecrin ? "ŒUVRES" : "PHOTOGRAPHIES"}`, font: `300 26px ${MONO}`, color: A + ".55)", spacing: "10px", y: 830 }
+      { text: `${pad(c.items.length)} ${w.cfg.shop ? "AMBIANCES" : w.ecrin ? "ŒUVRES" : "PHOTOGRAPHIES"}`, font: `300 26px ${MONO}`, color: A + ".55)", spacing: "10px", y: 830 }
     ], 7.4, 3.7, c.z, img(`chapitre-${c.index + 1}.png`)));
-    buildEpilogue(w);
+    if (!w.cfg.shop) buildEpilogue(w);
     layoutWorld(w);
   }
 
@@ -640,7 +640,7 @@
     it.state = "loading";
     active++;
     try {
-      const r = await decodeScaled(it.url, LOW_TEX);
+      const r = it.shop ? await composeShop(it) : await decodeScaled(it.url, LOW_TEX);
       it.lowTex = makeTex(r.canvas);
       if (!it.hiTex) it.u.uTex.value = it.lowTex;
       const th = document.createElement("canvas");
@@ -1276,6 +1276,7 @@
         return;
       }
       if (mode === "focus") closeFocus(); else if (mode === "index") closeIndex(); else if (mode === "worlds") closeWorlds();
+      else if (mode === "travel" && W.cfg.shop) leaveShop();
       return;
     }
     /* Atelier : flèches gauche / droite = œuvre précédente / suivante, au même format */
@@ -1344,7 +1345,7 @@
   const focusNum = $("#focusNum"), focusTitle = $("#focusTitle"), focusMeta = $("#focusMeta");
   let dropTimer = null;
   async function loadHi(it) {
-    if (it.hiTex || it.hiLoading) return;
+    if (it.hiTex || it.hiLoading || it.shop) return;
     it.hiLoading = true;
     try {
       const r = await decodeScaled(it.url, HI_TEX);
@@ -1370,7 +1371,8 @@
     focusNum.textContent = `${W.nom} · ${ROMAN[it.chapter.index] || ""} · ${pad(it.index + 1)} / ${pad(W.items.length)}`;
     focusTitle.textContent = it.titre || "";
     focusMeta.textContent = [it.lieu, it.annee, it.chapter.titre].filter(Boolean).join("  ·  ");
-    $("#focusBuy").hidden = !offerFor(it);   /* « Acquérir un tirage » si l'œuvre est en vente */
+    $("#focusBuy").hidden = !(it.shop || offerFor(it));   /* « Acquérir un tirage » si l'œuvre est en vente */
+    $("#focusBuy").textContent = it.shop ? "Choisir ce tirage" : "Acquérir un tirage";
     loadHi(it);
     chime();
   }
@@ -1514,14 +1516,14 @@
     nf.frequency.exponentialRampToValueAtTime(3800, t + 0.85);
     nf.frequency.exponentialRampToValueAtTime(250, t + 2.6);
   }
-  function teleport(w) {
+  function teleport(w, land) {
     if (warp.active || w === W) return;
     closeWorlds();
     if (mode === "focus") closeFocus();
     if (mode === "index") closeIndex();
     mode = "warp";
     document.body.classList.add("is-warp");
-    Object.assign(warp, { active: true, t: 0, to: w, switched: false });
+    Object.assign(warp, { active: true, t: 0, to: w, switched: false, land: land || null });
     pendingFocus = null;
     whoosh();
   }
@@ -1543,6 +1545,7 @@
     updateAboutNext();
     layoutWorld(W);
     applyWorldAudio();   /* la musique change avec l'univers (fondu) */
+    document.body.classList.toggle("is-shop", !!W.cfg.shop);
   }
 
   /* Rail des chapitres */
@@ -1563,6 +1566,7 @@
   /* Fin de parcours : proposer l'univers suivant */
   const aboutNext = $("#aboutNext");
   function updateAboutNext() {
+    if (W.cfg.shop) return;
     const next = worlds.length > 1 ? worlds[(W.index + 1) % worlds.length] : null;
     aboutNext.textContent = next ? `Voyager vers ${next.nom} →` : "";
     aboutNext.onclick = next ? () => teleport(next) : null;
@@ -1844,8 +1848,11 @@
     /* la photo de la pièce est montrée en entier dans la partie libre de l'écran (à côté du panneau,
        ou au-dessus sur téléphone) : jamais recadrée ni trop agrandie, donc nette ;
        une copie floutée de la même photo habille le reste de l'écran */
-    const top0 = narrow ? 64 : 120, bot0 = 56, side0 = narrow ? 16 : 60, dimR = 110;   /* place pour le menu et les cotes */
+    const low = innerHeight < 520;   /* téléphone à l'horizontale */
+    const top0 = narrow || low ? 64 : 120, bot0 = narrow || low ? 40 : 56, side0 = narrow ? 16 : 60, dimR = narrow ? 70 : 110;   /* place pour le menu et les cotes */
     let k = Math.min(visW / iw, visH / ih) * 1.03;
+    /* petit écran : on s'approche du mur (environ 4 m de large visibles) pour que l'œuvre soit bien lisible */
+    if (narrow || low) k = Math.max(k, Math.max(visW / iw, visH / ih), (visW * sc.largeur) / (4 * iw));
     /* une grande œuvre doit toujours tenir entière à l'écran : sinon on « recule » (la pièce rapetisse) */
     k = Math.min(k, ((visH - top0 - bot0) * sc.largeur) / (AT.cur.h * iw), ((visW - 2 * side0 - dimR) * sc.largeur) / (AT.cur.w * iw));
     /* …et le meuble sous l'œuvre (canapé, console) reste toujours visible en entier */
@@ -2013,29 +2020,54 @@
       if (offerFor(it)) { atelierShow(it, true); return; }
     }
   }
+  /* entrée dans l'Atelier : la caméra fonce vers l'œuvre (même effet de vitesse que les univers),
+     puis la pièce arrive en décélérant */
+  let atDive = null;
+  function enterAtelier(it, pick) {
+    atelierShow(it, false);
+    if (!AT.opened) { AT.opened = true; if (SCENES.length > 1) AT.sc = -1; }
+    /* venu d'une vue « en situation » : même pièce et même format */
+    if (pick) {
+      AT.fi = Math.max(0, AT.offer.findIndex((o) => o.id === pick.fmt.id));
+      AT.si = Object.keys(AT.offer[AT.fi].supports)[0];
+      AT.sc = -1; setScene(pick.scene, true);
+    } else if (AT.sc < 0) setScene(1, true); else { AT.ro.ok = false; renderScenes(); }
+    mode = "atelier";
+    document.body.classList.add("is-atelier");
+    $("#atelier").setAttribute("aria-hidden", "false");
+    $("#atConfirm").classList.remove("is-on");
+    W.group.visible = false;
+    AT.group.visible = true;
+    renderAtelier();
+    AT.cur.w = AT.tgt.w; AT.cur.h = AT.tgt.h; AT.thick = AT.tgtThick; AT.marg.copy(AT.tgtMarg);
+    AT.artU.uPlexi.value = AT.tgtPlexi; AT.shown = AT.price;
+    atelierLayout();
+    applyAtelierView();
+    atelierCamera(camTargetPos, camTargetQuat);
+    camera.position.copy(camTargetPos); camera.quaternion.copy(camTargetQuat);
+  }
   function openAtelier(it) {
-    if (mode !== "focus" || !it) return;
-    if (!offerFor(it)) return;
+    if (mode !== "focus" || !it || atDive) return;
+    /* depuis une photo : on part dans le couloir de l'Atelier (l'œuvre en situation, à toutes les tailles) */
+    if (!it.shop) { if (offerFor(it)) openShop(it); return; }
     buildAtelier();
-    fadeThrough(() => {
-      atelierShow(it, false);
-      if (!AT.opened) { AT.opened = true; if (SCENES.length > 1) AT.sc = -1; }
-      if (AT.sc < 0) setScene(1, true); else { AT.ro.ok = false; renderScenes(); }
-      mode = "atelier";
-      document.body.classList.add("is-atelier");
-      $("#atelier").setAttribute("aria-hidden", "false");
-      $("#atConfirm").classList.remove("is-on");
-      W.group.visible = false;
-      AT.group.visible = true;
-      renderAtelier();
-      AT.cur.w = AT.tgt.w; AT.cur.h = AT.tgt.h; AT.thick = AT.tgtThick; AT.marg.copy(AT.tgtMarg);
-      AT.artU.uPlexi.value = AT.tgtPlexi; AT.shown = AT.price;
-      atelierLayout();
-      applyAtelierView();
-      atelierCamera(camTargetPos, camTargetQuat);
-      camera.position.copy(camTargetPos); camera.quaternion.copy(camTargetQuat);
-      chime();
-    });
+    const go = () => { const p = it.shop; landOn(p.src); enterAtelier(p.src, p); };
+    if (motion < 1) { fadeThrough(() => { go(); chime(); }); return; }
+    atDive = { t: 0, it, go };
+    mode = "warp";
+    document.body.classList.add("is-warp", "is-atdive");
+    whoosh();
+  }
+  function arriveAtelier() {
+    const go = atDive.go;
+    atDive = null;
+    mode = "focus";
+    document.body.classList.remove("is-warp", "is-atdive");
+    go();
+    const el = $("#atelier");
+    el.classList.remove("is-arrive"); void el.offsetWidth; el.classList.add("is-arrive");
+    clearTimeout(arriveAtelier.tm);
+    arriveAtelier.tm = setTimeout(() => el.classList.remove("is-arrive"), 2000);
   }
   function closeAtelier(instant) {
     if (mode !== "atelier") return;
@@ -2064,6 +2096,146 @@
     };
     if (instant) done(); else fadeThrough(done);
   }
+  /* ---------- LE COULOIR DE L'ATELIER ----------
+     « Acquérir un tirage » fait entrer dans un couloir, comme un univers : en avançant, on croise l'œuvre
+     accrochée dans les vraies pièces (js/photos.js → INTERIEURS), format après format.
+     Cliquer une vue puis « Choisir ce tirage » ouvre le configurateur, réglé sur cette pièce et ce format. */
+  const SHOP = { w: null, src: null, from: null, srcImg: null };
+  const roomImgs = new Map();
+  function roomImage(sc) {
+    if (!roomImgs.has(sc.image)) roomImgs.set(sc.image, new Promise((res, rej) => {
+      const im = new Image(); im.onload = () => res(im); im.onerror = rej; im.src = encodeURI(sc.image);
+    }));
+    return roomImgs.get(sc.image);
+  }
+  /* place de l'œuvre dans la photo de la pièce (en pixels de la photo), mêmes règles que le configurateur */
+  function placeArt(sc, iw, ih, fmt) {
+    const pxm = iw / sc.largeur, aw = (fmt.dims[0] / 100) * pxm, ah = (fmt.dims[1] / 100) * pxm;
+    let cx = sc.x * iw, cy = sc.y * ih - ((sc.monter && sc.monter[fmt.id]) || 0) * pxm;
+    const maxB = (sc.basMax || 1) * ih;
+    if (cy + ah / 2 > maxB) cy = maxB - ah / 2;
+    if (sc.eviter) {
+      const padE = 0.06 * pxm;
+      for (let n = 0; n < 2; n++) for (const z of sc.eviter) {
+        const x0 = z[0] * iw - padE, y0 = z[1] * ih - padE, x1 = z[2] * iw + padE, y1 = z[3] * ih + padE;
+        if (cx + aw / 2 <= x0 || cx - aw / 2 >= x1 || cy + ah / 2 <= y0 || cy - ah / 2 >= y1) continue;
+        const toR = x1 + aw / 2, toL = x0 - aw / 2;
+        const okR = toR + aw / 2 <= iw, okL = toL - aw / 2 >= 0;
+        if (okR && (!okL || toR - cx <= cx - toL)) cx = toR; else if (okL) cx = toL;
+      }
+    }
+    return { cx, cy, aw, ah, pxm };
+  }
+  /* cadrage d'une pièce : le même pour tous les formats, pour bien comparer les tailles */
+  function shopCrop(sc, iw, ih, offer) {
+    const big = offer.reduce((a, o) => (o.dims[0] * o.dims[1] > a.dims[0] * a.dims[1] ? o : a));
+    const A = placeArt(sc, iw, ih, big), R = 1.5;
+    let cw = Math.min(iw, Math.max((sc.cadrage || 6) * A.pxm, A.aw * 1.8)), ch = cw / R;
+    if (ch > ih) { ch = ih; cw = Math.min(iw, ch * R); }
+    const x0 = clamp(A.cx - cw / 2, 0, iw - cw);
+    let y0 = clamp((sc.vue != null ? sc.vue * ih : A.cy + ch * 0.12) - ch / 2, 0, ih - ch);
+    const top = A.cy - A.ah / 2 - ch * 0.1;   /* de l'air au-dessus de la plus grande œuvre */
+    if (top < y0) y0 = Math.max(0, top);
+    return { x0, y0, cw, ch };
+  }
+  async function composeShop(it) {
+    const { sc, fmt, offer } = it.shop;
+    const [room, art] = await Promise.all([roomImage(sc), SHOP.srcImg]);
+    const iw = room.naturalWidth, ih = room.naturalHeight;
+    const c = shopCrop(sc, iw, ih, offer), A = placeArt(sc, iw, ih, fmt);
+    const k = Math.min(1.4, 1600 / c.cw);
+    const cv = document.createElement("canvas");
+    cv.width = Math.round(c.cw * k); cv.height = Math.round(c.ch * k);
+    const ctx = cv.getContext("2d");
+    ctx.imageSmoothingQuality = "high";
+    ctx.drawImage(room, c.x0, c.y0, c.cw, c.ch, 0, 0, cv.width, cv.height);
+    const x = (A.cx - A.aw / 2 - c.x0) * k, y = (A.cy - A.ah / 2 - c.y0) * k, w = A.aw * k, h = A.ah * k, m = A.pxm * k;
+    /* ombre douce sur le mur, puis l'œuvre (éclairée comme la pièce) */
+    ctx.save();
+    ctx.shadowColor = "rgba(0,0,0,.34)"; ctx.shadowBlur = m * 0.035; ctx.shadowOffsetY = m * 0.014;
+    ctx.fillStyle = "#222"; ctx.fillRect(x, y, w, h);
+    ctx.restore();
+    if (sc.lumiere && sc.lumiere !== 1) ctx.filter = `brightness(${sc.lumiere})`;
+    ctx.drawImage(art.canvas, x, y, w, h);
+    ctx.filter = "none";
+    /* léger reflet du plexiglas */
+    const g = ctx.createLinearGradient(x, y, x + w, y + h);
+    g.addColorStop(0.45, "rgba(255,255,255,0)"); g.addColorStop(0.6, "rgba(255,255,255,.07)"); g.addColorStop(0.75, "rgba(255,255,255,0)");
+    ctx.fillStyle = g; ctx.fillRect(x, y, w, h);
+    return { canvas: cv, ratio: cv.width / cv.height };
+  }
+  function disposeShop() {
+    const w = SHOP.w;
+    if (!w) return;
+    scene.remove(w.group);
+    const shared = new Set([geo, quad, beamGeo, poolGeo]);
+    w.group.traverse((o) => {
+      if (o.material) { if (o.material.map) o.material.map.dispose(); o.material.dispose(); }
+      if (o.geometry && !shared.has(o.geometry)) o.geometry.dispose();
+    });
+    w.items.forEach((it) => { if (it.lowTex) it.lowTex.dispose(); });
+    SHOP.w = null; SHOP.src = null;
+  }
+  function buildShop(src) {
+    const offer = offerFor(src);
+    const rooms = SCENES.map((sc, i) => ({ sc, i })).filter((r) => r.sc.image);
+    if (!offer || !rooms.length) return null;
+    disposeShop();
+    const from = src.world;
+    const cfg = {
+      nom: "L'Atelier", accroche: "Tirages d'art", sousTitre: `${src.titre || ""} — chez vous`, shop: true,
+      style: from.cfg.style, musique: from.cfg.musique, tirages: false,
+      chapitres: offer.map((fmt) => ({
+        titre: fmt.unique ? fmt.nom : `${fmt.nom} format`,
+        sousTitre: `${fmt.dims[0]} × ${fmt.dims[1]} cm`,
+        photos: rooms.map((r) => ({ f: "", titre: r.sc.nom, lieu: src.titre || "", annee: `${fmt.dims[0]} × ${fmt.dims[1]} cm`, w: 3, h: 2 }))
+      }))
+    };
+    const w = buildWorld(cfg, worlds.length);
+    let n = 0;
+    offer.forEach((fmt) => rooms.forEach((r) => { w.items[n++].shop = { src, sc: r.sc, scene: r.i, fmt, offer }; }));
+    w.items.forEach((it) => (it.url = src.url));
+    SHOP.w = w; SHOP.src = src;
+    SHOP.srcImg = decodeScaled(src.url, 2048);
+    SHOP.srcImg.catch(() => {});
+    if (fontsReady) buildTitles(w); else layoutWorld(w);
+    return w;
+  }
+  function openShop(it) {
+    $("#shopEndTitle").textContent = it.titre || "";
+    const w = SHOP.w && SHOP.src === it ? SHOP.w : buildShop(it);
+    if (!w) return;
+    SHOP.from = it.world;
+    w.items.forEach((x) => { x.revealT = 0; x.u.uReveal.value = 0; });
+    teleport(w);
+  }
+  /* retour à l'œuvre, dans son univers */
+  function leaveShop() {
+    if (!W.cfg.shop || !SHOP.src) return;
+    teleport(SHOP.src.world, SHOP.src);
+  }
+  /* bascule immédiate dans l'univers de l'œuvre, la caméra posée devant elle (sous un fondu) */
+  function landOn(it) {
+    if (W !== it.world) switchWorld(it.world);
+    target = current = prevCurrent = it.s;
+    camera.position.set(0, 0, CAM_START - current);
+    for (const x of W.items) {
+      const ahead = camera.position.z - x.z;
+      if ((x.lowTex || x.hiTex) && ahead < 24 && ahead > -6) { x.revealT = 1; x.u.uReveal.value = 1; }
+    }
+    openFocus(it);
+    it.revealT = 1; it.u.uReveal.value = 1;
+  }
+  $("#shopBack").addEventListener("click", () => { if (mode === "focus") closeFocus(); leaveShop(); });
+  $("#shopEndBack").addEventListener("click", leaveShop);
+  /* fin du couloir : le configurateur s'ouvre directement (format moyen, première pièce) */
+  $("#shopEndConfig").addEventListener("click", () => {
+    if (!SHOP.src || mode !== "travel" || !W.cfg.shop) return;
+    const o = offerFor(SHOP.src), fmt = o.find((x) => x.id === "moyen") || o[0];
+    const pick = (SHOP.w.items.find((x) => x.shop.fmt.id === fmt.id) || SHOP.w.items[0]).shop;
+    buildAtelier();
+    fadeThrough(() => { landOn(pick.src); enterAtelier(pick.src, pick); chime(); });
+  });
   $("#focusBuy").addEventListener("click", () => openAtelier(focusItem));
   $("#atClose").addEventListener("click", () => closeAtelier());
   $("#atBack").addEventListener("click", () => $("#atConfirm").classList.remove("is-on"));
@@ -2132,7 +2304,16 @@
         warp.fx = k * k;
         target = Math.min(W.MAX_S + 30, target + dt * 40 * k);
       } else {
-        if (!warp.switched) { warp.switched = true; switchWorld(warp.to); }
+        if (!warp.switched) {
+          warp.switched = true; switchWorld(warp.to);
+          /* retour devant une photo précise : on arrive en glissant jusqu'à elle, puis elle s'ouvre */
+          if (warp.land) {
+            const it = warp.land; warp.land = null;
+            target = it.s; current = prevCurrent = Math.max(-FLY_IN, it.s - FLY_IN);
+            camera.position.set(0, 0, CAM_START - current);
+            pendingFocus = it;
+          }
+        }
         const k = clamp((warp.t - T1) / T2, 0, 1);
         warp.fx = 1 - k * k * (3 - 2 * k);
         if (warp.t > T1 + T2) {
@@ -2155,7 +2336,15 @@
         Object.assign(warp, { active: true, t: 0.95, to: W, switched: true, fx: 1 });
       }
     }
-    postMat.uniforms.uWarp.value = Math.max(warp.fx, diveFx, backFx) * motion;
+    /* plongée vers l'Atelier : on accélère vers l'œuvre, au plus fort de l'effet on bascule */
+    let atFx = 0;
+    if (atDive) {
+      atDive.t += dt;
+      const k = clamp(atDive.t / 0.9, 0, 1);
+      atFx = k * k;
+      if (atDive.t >= 0.9) arriveAtelier();
+    }
+    postMat.uniforms.uWarp.value = Math.max(warp.fx, diveFx, backFx, atDive ? atFx : 0) * motion;
 
     /* déplacement */
     current = lerp(current, target, f(entered ? 0.065 : 0.02));
@@ -2166,7 +2355,7 @@
     if (!entered) speedFx = Math.abs(hub.vel) * motion;
     const camZ = CAM_START - current;
 
-    if (pendingFocus && Math.abs(current - target) < 0.2) { openFocus(pendingFocus); pendingFocus = null; }
+    if (pendingFocus && !warp.active && Math.abs(current - target) < 0.2) { openFocus(pendingFocus); pendingFocus = null; }
 
     /* caméra */
     if (mode === "atelier" || AT.idx) {
@@ -2181,11 +2370,16 @@
       }
       euler.set(mouse.ny * 0.03, -mouse.nx * 0.05, 0);
       camTargetQuat.setFromEuler(euler);
-    } else if (mode === "focus" && focusItem) {
+    } else if ((mode === "focus" || atDive) && focusItem) {
       zoom.k = lerp(zoom.k, zoom.tk, f(0.22));
       zoom.x = lerp(zoom.x, zoom.tx, f(0.3));
       zoom.y = lerp(zoom.y, zoom.ty, f(0.3));
       focusPose(camTargetPos, camTargetQuat);
+      if (atDive) {
+        /* la caméra fonce vers l'œuvre */
+        tmpN.set(0, 0, 1).applyQuaternion(focusItem.mesh.quaternion);
+        camTargetPos.addScaledVector(tmpN, -focusFrame(focusItem).dist * 0.9 * atFx);
+      }
     } else {
       /* le relief suit la souris, sauf en arrivant au bout : l'épilogue doit être pile de face */
       const par = 1 - smooth(W.MAX_S - 4, W.MAX_S - 0.4, current);
@@ -2193,7 +2387,7 @@
       euler.set(mouse.ny * 0.045 * par, -mouse.nx * 0.075 * par, -velN * 0.02 * motion);
       camTargetQuat.setFromEuler(euler);
     }
-    const ck = mode === "focus" ? f(zoom.tk > 1.01 ? 0.25 : 0.08) : mode === "atelier" || AT.idx ? f(0.08) : f(0.14);
+    const ck = atDive ? f(0.35) : mode === "focus" ? f(zoom.tk > 1.01 ? 0.25 : 0.08) : mode === "atelier" || AT.idx ? f(0.08) : f(0.14);
     camera.position.lerp(camTargetPos, ck);
     camera.quaternion.slerp(camTargetQuat, ck);
     if (mode === "atelier" || AT.idx) updateAtelier(dt, f);
@@ -2221,7 +2415,7 @@
       if (it.revealT) u.uReveal.value = Math.min(1, u.uReveal.value + dt * 0.55);
       u.uVel.value = velN * 0.6 * motion;
       u.uHover.value = lerp(u.uHover.value, it === hovered ? 1 : 0, f(0.08));
-      const dim = mode === "focus" && it !== focusItem ? 0.14 : 1;
+      const dim = (mode === "focus" || atDive) && it !== focusItem ? 0.14 : 1;
       u.uDim.value = lerp(u.uDim.value, dim, f(0.06));
       if (W.ecrin) {
         /* lévitation douce */
@@ -2233,7 +2427,7 @@
           it.halo.position.y = y; it.halo.rotation.y = ry;
         }
         /* le projecteur s'allume quand l'œuvre apparaît */
-        const on = smooth(0.1, 0.9, u.uReveal.value) * (mode === "focus" && it !== focusItem ? 0.15 : 1);
+        const on = smooth(0.1, 0.9, u.uReveal.value) * ((mode === "focus" || atDive) && it !== focusItem ? 0.15 : 1);
         it.light.value = lerp(it.light.value, on, f(0.05));
         it.pool.material.uniforms.uInt.value = it.light.value * it.pool.material.userData.k;
         it.halo.material.uniforms.uInt.value = it.light.value * it.halo.material.userData.k * (1 + u.uHover.value * 0.35);
@@ -2257,8 +2451,9 @@
     }
 
     /* interface */
-    document.body.classList.toggle("is-about", atEnd);
-    $("#about").setAttribute("aria-hidden", String(!atEnd));
+    document.body.classList.toggle("is-about", atEnd && !W.cfg.shop);
+    $("#about").setAttribute("aria-hidden", String(!(atEnd && !W.cfg.shop)));
+    document.body.classList.toggle("is-shopend", atEnd && !!W.cfg.shop);
     let ci = -1;
     W.chapters.forEach((c, i) => { if (current >= c.s - 1) ci = i; });
     if (ci !== lastChapter) {
