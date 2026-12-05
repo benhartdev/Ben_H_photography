@@ -584,18 +584,3 @@ body.is-shopend .hud-bottom, body.is-shopend .hud-rail, body.is-shopend .shop-ba
 .shop-end__inner { max-width: 900px; text-align: center; display: flex; flex-direction: column; align-items: center; gap: 4vh; }
 .shop-end__title { font-family: var(--serif); font-style: italic; font-weight: 300; font-size: clamp(44px, 5vw, 96px); line-height: 1; }
 .shop-end__text { max-width: 560px; color: var(--mute); line-height: 1.9; font-size: clamp(15px, 1.1vw, 18px); }
-
-/* galerie (fond noir) : la photo garde sa taille ; une cote par format, à la bonne proportion, en dessous */
-.dimg { position: absolute; left: 0; top: 0; display: none; flex-direction: column; align-items: center; gap: 14px; will-change: transform; }
-.atelier.is-gal .dimg { display: flex; }
-.atelier.is-gal .dim { display: none; }
-.dimg__row { position: relative; height: 34px; pointer-events: auto; color: rgba(235, 231, 224, .4); transition: color .4s; }
-.dimg__row i { position: absolute; left: 0; right: 0; top: 0; height: 1px; background: currentColor; }
-.dimg__row i::before, .dimg__row i::after { content: ""; position: absolute; top: -5px; width: 1px; height: 11px; background: currentColor; }
-.dimg__row i::before { left: 0; }
-.dimg__row i::after { right: 0; }
-.dimg__row b { position: absolute; left: 50%; top: 10px; transform: translateX(-50%); white-space: nowrap;
-  font-family: var(--mono); font-weight: 400; font-size: 11px; letter-spacing: .18em; }
-.dimg__row:hover { color: rgba(235, 231, 224, .75); }
-.dimg__row.is-active { color: var(--ink); }
-@media (max-width: 700px), (max-height: 520px) { .dimg__row b { font-size: 12px; letter-spacing: .08em; } }

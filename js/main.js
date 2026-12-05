@@ -500,7 +500,7 @@
       { text: w.sousTitre, font: `300 60px ${SERIF}`, color: I + ".7)", y: 800 }
     ], 8.6, 4.3, -3, img("intro.png"));
     w.chapters.forEach((c) => textPlane(w, [
-      { text: w.cfg.shop ? "FORMAT" : `CHAPITRE ${ROMAN[c.index] || c.index + 1}`, font: `300 34px ${MONO}`, color: A + ".7)", spacing: "14px", y: 300 },
+      { text: w.cfg.shop ? "EN SITUATION" : `CHAPITRE ${ROMAN[c.index] || c.index + 1}`, font: `300 34px ${MONO}`, color: A + ".7)", spacing: "14px", y: 300 },
       { rule: 90, color: A + ".45)", y: 350 },
       { text: c.titre, font: `italic 300 240px ${SERIF}`, color: I + "1)", y: 530, maxW: 1880 },
       { text: c.sousTitre, font: `300 64px ${SERIF}`, color: I + ".72)", y: 720 },
@@ -2131,24 +2131,12 @@
     AT.tgtMarg.set(0, 0);   /* plexiglas comme tirage d'art : image à fond perdu, sans marge blanche */
     $("#dimW b").textContent = `${fmt.dims[0]} cm`;
     $("#dimH b").textContent = `${fmt.dims[1]} cm`;
-    /* galerie : une cote par format, à la bonne proportion (la plus longue = le plus grand format) */
-    const dG = $("#dimG"), big = bigFmt(o);
-    dG.innerHTML = "";
-    o.forEach((fo, i) => {
-      const b = document.createElement("button");
-      b.className = "dimg__row" + (i === AT.fi ? " is-active" : "");
-      b.style.width = `${((fo.dims[0] / big.dims[0]) * 100).toFixed(2)}%`;
-      b.innerHTML = `<i></i><b>${fo.nom} — ${fo.dims[0]} × ${fo.dims[1]} cm</b>`;
-      b.dataset.cursor = fo.nom;
-      b.addEventListener("click", () => atFormats.children[i].click());
-      dG.appendChild(b);
-    });
   }
   /* le plus grand format proposé */
   const bigFmt = (o) => o.reduce((a, x) => (x.dims[0] * x.dims[1] > a.dims[0] * a.dims[1] ? x : a));
   function updateAtelier(dt, f) {
     /* galerie (fond noir, sans repère) : la photo garde toujours la même taille ;
-       les formats se lisent sur les trois cotes en dessous */
+       seules les cotes changent, avec les mesures du format choisi */
     const gal = !(SCENES[AT.sc] && SCENES[AT.sc].image);
     if (gal !== AT.gal) { AT.gal = gal; $("#atelier").classList.toggle("is-gal", gal); }
     if (AT.offer) {
@@ -2184,7 +2172,6 @@
     const dW = $("#dimW"); dW.style.transform = `translate3d(${l[0].toFixed(1)}px, ${l[1].toFixed(1)}px, 0)`; dW.style.width = `${(r[0] - l[0]).toFixed(1)}px`;
     const t = P(ax + w / 2 + 0.12, cy + h / 2, z), b = P(ax + w / 2 + 0.12, cy - h / 2, z);
     const dH = $("#dimH"); dH.style.transform = `translate3d(${t[0].toFixed(1)}px, ${t[1].toFixed(1)}px, 0)`; dH.style.height = `${(b[1] - t[1]).toFixed(1)}px`;
-    const dG = $("#dimG"); dG.style.transform = `translate3d(${l[0].toFixed(1)}px, ${l[1].toFixed(1)}px, 0)`; dG.style.width = `${(r[0] - l[0]).toFixed(1)}px`;
   }
 
   /* fondu au noir pour entrer et sortir de l'Atelier */
@@ -2389,19 +2376,19 @@
     const rooms = SCENES.map((sc, i) => ({ sc, i })).filter((r) => r.sc.image);
     if (!offer || !rooms.length) return null;
     disposeShop();
-    const from = src.world;
+    const from = src.world, big = bigFmt(offer);
     const cfg = {
       nom: "L'Atelier", accroche: "Tirages d'art", sousTitre: `${src.titre || ""} — chez vous`, shop: true,
       style: from.cfg.style, musique: from.cfg.musique, tirages: false,
-      chapitres: offer.map((fmt) => ({
-        titre: fmt.unique ? fmt.nom : `${fmt.nom} format`,
-        sousTitre: `${fmt.dims[0]} × ${fmt.dims[1]} cm`,
-        photos: rooms.map((r) => ({ f: "", titre: r.sc.nom, lieu: src.titre || "", annee: `${fmt.dims[0]} × ${fmt.dims[1]} cm`, w: 3, h: 2 }))
-      }))
+      /* une seule vue par pièce, dans le plus grand format (les autres tailles se voient dans le configurateur) */
+      chapitres: [{
+        titre: "Chez vous",
+        sousTitre: `${big.unique ? big.nom : big.nom + " format"} — ${big.dims[0]} × ${big.dims[1]} cm`,
+        photos: rooms.map((r) => ({ f: "", titre: r.sc.nom, lieu: src.titre || "", annee: `${big.dims[0]} × ${big.dims[1]} cm`, w: 3, h: 2 }))
+      }]
     };
     const w = buildWorld(cfg, worlds.length);
-    let n = 0;
-    offer.forEach((fmt) => rooms.forEach((r) => { w.items[n++].shop = { src, sc: r.sc, scene: r.i, fmt, offer }; }));
+    rooms.forEach((r, n) => { w.items[n].shop = { src, sc: r.sc, scene: r.i, fmt: big, offer }; });
     w.items.forEach((it) => (it.url = src.url));
     SHOP.w = w; SHOP.src = src;
     SHOP.srcImg = decodeScaled(src.url, 2048);
@@ -2440,7 +2427,7 @@
   $("#shopEndConfig").addEventListener("click", () => {
     if (!SHOP.src || mode !== "travel" || !W.cfg.shop) return;
     const o = offerFor(SHOP.src), fmt = o.find((x) => x.id === "moyen") || o[0];
-    const pick = (SHOP.w.items.find((x) => x.shop.fmt.id === fmt.id) || SHOP.w.items[0]).shop;
+    const pick = { ...SHOP.w.items[0].shop, fmt };
     buildAtelier();
     fadeThrough(() => { landOn(pick.src); enterAtelier(pick.src, pick); chime(); });
   });
