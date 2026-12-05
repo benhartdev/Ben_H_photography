@@ -2,6 +2,7 @@
 #  - copie allégée (2560 px de large au plus) dans photos-web/interieurs/
 #  - efface les tableaux déjà accrochés en reconstituant le mur (zones listées ci-dessous)
 # Lancer depuis la racine du projet :  powershell -ExecutionPolicy Bypass -File outils/interieurs/preparer.ps1
+#   (ajouter des noms à la fin pour ne traiter que ces pièces, ex. : ... preparer.ps1 loft-cuir)
 Add-Type -AssemblyName System.Drawing
 Add-Type -ReferencedAssemblies System.Drawing -TypeDefinition @"
 using System; using System.Drawing; using System.Drawing.Imaging; using System.Runtime.InteropServices;
@@ -124,6 +125,20 @@ public static class Mur {
     dst.UnlockBits(data);
     return dst;
   }
+  // Netteté douce (masque flou 3x3) : utile après un agrandissement
+  public static void Affiner(Bitmap bmp, double amount) {
+    int W = bmp.Width, H = bmp.Height;
+    var data = bmp.LockBits(new Rectangle(0, 0, W, H), ImageLockMode.ReadWrite, PixelFormat.Format24bppRgb);
+    int stride = data.Stride; byte[] px = new byte[stride * H]; Marshal.Copy(data.Scan0, px, 0, px.Length);
+    byte[] o = (byte[])px.Clone();
+    for (int y = 1; y < H - 1; y++) for (int x = 1; x < W - 1; x++) for (int c = 0; c < 3; c++) {
+      int i = y * stride + x * 3 + c; double sm = 0;
+      for (int dy = -1; dy <= 1; dy++) for (int dx = -1; dx <= 1; dx++) sm += o[i + dy * stride + dx * 3];
+      double v = o[i] + amount * (o[i] - sm / 9.0);
+      px[i] = (byte)Math.Max(0, Math.Min(255, Math.Round(v)));
+    }
+    Marshal.Copy(px, 0, data.Scan0, px.Length); bmp.UnlockBits(data);
+  }
   public static void Repeindre(Bitmap bmp, double[][] zones, double[][] temoins, int feather) {
     int W = bmp.Width, H = bmp.Height;
     var data = bmp.LockBits(new Rectangle(0, 0, W, H), ImageLockMode.ReadWrite, PixelFormat.Format24bppRgb);
@@ -163,7 +178,15 @@ $dst = Join-Path $racine 'photos-web\interieurs'
 New-Item -ItemType Directory -Force $dst | Out-Null
 
 # nom de sortie, fichier d'origine, zones à effacer (gauche, haut, droite, bas en fractions)
+# decoupe = @(gauche, haut, droite, bas) en pixels : une pièce prise dans une planche de plusieurs photos
+# agrandir = 2 : agrandit la pièce (planche en petite définition), avec une netteté douce
+# Pour ne traiter que certaines pièces :  ... -File outils/interieurs/preparer.ps1 loft-cuir loft-sombre
+$planche = "Galerie d’intérieurs loft contemporains-2.png"
 $liste = @(
+  @{ nom = 'loft-cuir';    src = $planche; decoupe = @(0, 0, 762, 506);      agrandir = 2 },
+  @{ nom = 'loft-sombre';  src = $planche; decoupe = @(776, 0, 1536, 506);   agrandir = 2 },
+  @{ nom = 'loft-brique';  src = $planche; decoupe = @(0, 519, 762, 1024);   agrandir = 2 },
+  @{ nom = 'loft-console'; src = $planche; decoupe = @(776, 519, 1536, 1024); agrandir = 2 },
   @{ nom = 'salon-luxe';    src = 'senza 2 luxe.jpg';
      # 5e valeur : distance d'échantillonnage ; 6e = 1 : bas encombré (bougeoirs), déduit des côtés
      zones = @(,@(0.455, 0.314, 0.582, 0.601, 9, 1)) },
@@ -180,14 +203,22 @@ $ep = New-Object System.Drawing.Imaging.EncoderParameters 1
 $ep.Param[0] = New-Object System.Drawing.Imaging.EncoderParameter ([System.Drawing.Imaging.Encoder]::Quality), ([long]86)
 
 foreach ($e in $liste) {
+  if ($args.Count -gt 0 -and -not ($args -contains $e.nom)) { continue }
   $img = [System.Drawing.Image]::FromFile((Join-Path $src $e.src))
-  $s = [Math]::Min(1.0, 2560.0 / $img.Width)
-  $W = [int]($img.Width * $s); $H = [int]($img.Height * $s)
+  $sx = 0; $sy = 0; $sw = $img.Width; $sh = $img.Height
+  if ($e.decoupe) { $sx = $e.decoupe[0]; $sy = $e.decoupe[1]; $sw = $e.decoupe[2] - $sx; $sh = $e.decoupe[3] - $sy }
+  $s = [Math]::Min(1.0, 2560.0 / $sw)
+  if ($e.agrandir) { $s = [double]$e.agrandir }
+  $W = [int]($sw * $s); $H = [int]($sh * $s)
   $bmp = New-Object System.Drawing.Bitmap $W, $H, ([System.Drawing.Imaging.PixelFormat]::Format24bppRgb)
   $g = [System.Drawing.Graphics]::FromImage($bmp)
   $g.InterpolationMode = 'HighQualityBicubic'
-  $g.DrawImage($img, 0, 0, $W, $H)
+  $g.PixelOffsetMode = 'HighQuality'
+  $ia = New-Object System.Drawing.Imaging.ImageAttributes
+  $ia.SetWrapMode([System.Drawing.Drawing2D.WrapMode]::TileFlipXY)   # pas de liseré sombre sur les bords
+  $g.DrawImage($img, (New-Object System.Drawing.Rectangle 0, 0, $W, $H), $sx, $sy, $sw, $sh, [System.Drawing.GraphicsUnit]::Pixel, $ia)
   $g.Dispose(); $img.Dispose()
+  if ($e.agrandir) { [Mur]::Affiner($bmp, 0.6) }
   $k = 1
   if ($e.repeindre) { $pl = 40; if ($e.plume) { $pl = [int]$e.plume }; [Mur]::Repeindre($bmp, [double[][]]$e.repeindre, [double[][]]$e.temoins, $pl) }
   foreach ($z in @($e.zones | Where-Object { $_ })) { $far = 26; if ($z.Count -gt 4) { $far = [int]$z[4] }; [Mur]::Effacer($bmp, $z[0], $z[1], $z[2], $z[3], $k, $far, ($z.Count -gt 5 -and $z[5] -eq 1)); $k++ }

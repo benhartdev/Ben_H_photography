@@ -291,18 +291,34 @@ const TIRAGES = {
    - lumiere : luminosité de l'œuvre pour coller à l'éclairage de la pièce (1 = normale)
    - eviter  : (facultatif) objets que l'œuvre ne doit jamais recouvrir, en rectangles
                [gauche, haut, droite, bas] (fractions de la photo) : l'œuvre se décale sur le côté
+   - source  : (facultatif) d'où vient la lumière [x, y] (fractions de la photo ; y négatif = au-dessus) :
+               l'ombre portée de l'œuvre part à l'opposé
    - monter  : (facultatif) remonter un format, en mètres réels. Ex. { grand: 0.15 } = grand format 15 cm plus haut
                (formats : petit, moyen, grand)
    La « Galerie » (mur sombre en 3D) est toujours proposée en plus.
    ========================================================= */
 const INTERIEURS = [
+  /* lofts (planche « Galerie d'intérieurs loft contemporains », découpée par outils/interieurs/preparer.ps1).
+     L'œuvre n'est pas centrée sur le meuble : elle est posée au nombre d'or de sa largeur (38 % ou 62 %). */
+  { nom: "Loft cuir", image: "photos-web/interieurs/loft-cuir.jpg", largeur: 4.3, x: 0.608, y: 0.46, basMax: 0.563, vue: 0.5, clair: true, lumiere: 0.92,
+    source: [0.25, 0.30],                    /* lampe arc et fenêtre à gauche : l'ombre part vers la droite */
+    eviter: [[0.27, 0.26, 0.385, 0.40]] },   /* l'abat-jour de la lampe */
+  { nom: "Loft sombre", image: "photos-web/interieurs/loft-sombre.jpg", largeur: 4.7, x: 0.40, y: 0.44, basMax: 0.585, vue: 0.5, clair: false, lumiere: 0.8,
+    source: [0.37, -0.05],                   /* spots au plafond : l'ombre tombe vers le bas */
+    eviter: [[0.79, 0, 0.83, 0.36], [0.04, 0.33, 0.12, 0.66]] },   /* suspension, sculpture */
+  { nom: "Brique", image: "photos-web/interieurs/loft-brique.jpg", largeur: 4.6, x: 0.612, y: 0.36, basMax: 0.515, vue: 0.5, clair: true, lumiere: 0.98,
+    source: [0.20, 0.15],                    /* suspension et verrière à gauche */
+    eviter: [[0.24, 0, 0.365, 0.23], [0.05, 0.22, 0.335, 0.60]] },  /* suspension, palmier */
+  { nom: "Buffet", image: "photos-web/interieurs/loft-console.jpg", largeur: 4.0, x: 0.528, y: 0.42, basMax: 0.525, vue: 0.5, clair: true, lumiere: 0.88,
+    source: [0.53, -0.10],                   /* spots au-dessus du buffet */
+    eviter: [[0.215, 0.415, 0.335, 0.66]] }  /* la lampe champignon */
+];
+/* Anciens fonds (intérieurs de luxe), gardés de côté : pour les réutiliser, recopier ces lignes dans INTERIEURS.
   { nom: "Salon", image: "photos-web/interieurs/salon-luxe.jpg", largeur: 14, x: 0.5185, y: 0.45, basMax: 0.598, vue: 0.45, clair: true, lumiere: 0.95 },
   { nom: "Noir & or", image: "photos-web/interieurs/salon-noir-or.jpg", largeur: 4.75, x: 0.51, y: 0.40, basMax: 0.60, vue: 0.52, clair: true, lumiere: 0.96 },
   { nom: "Console", image: "photos-web/interieurs/console-bois.jpg?v=2", largeur: 2.7, x: 0.43, y: 0.515, basMax: 0.738, vue: 0.655, clair: true, lumiere: 1,
-    monter: { grand: 0.15 },                 /* le grand format 15 cm plus haut */
-    eviter: [[0.025, 0.703, 0.215, 0.883],   /* la sculpture en forme d'arbre */
-             [0.92, 0.593, 1, 1]] }          /* l'étagère et le vase rouge à droite */
-];
+    monter: { grand: 0.15 }, eviter: [[0.025, 0.703, 0.215, 0.883], [0.92, 0.593, 1, 1]] }
+*/
 
 /* =========================================================
    LES UNIVERS (l'ordre = l'ordre dans le menu « Univers »)

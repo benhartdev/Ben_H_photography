@@ -2031,6 +2031,16 @@
     if (atRoom.classList.contains("is-on") && !instant) { atRoom.classList.add("is-swap"); setTimeout(load, 450); }
     else load();
   }
+  const ART_CONTRASTE = 0.93;   /* contraste de l'œuvre accrochée (1 = tel quel) */
+  /* ombre portée de l'œuvre (en pixels) : direction opposée à la source de lumière de la pièce */
+  function artShadow(sc, cx, cy, W2, H2, pxm, pl) {
+    const s = sc.source || [0.5, -0.3];
+    let dx = cx - s[0] * W2, dy = cy - s[1] * H2;
+    const d = Math.hypot(dx, dy) || 1;
+    dx /= d; dy /= d;
+    const off = pxm * (0.022 + 0.018 * pl);   /* 2 à 4 cm selon l'épaisseur (papier / plexiglas) */
+    return { x: dx * off, y: dy * off, blur: pxm * (0.045 + 0.02 * pl), a: 0.3 + 0.1 * pl };
+  }
   /* l'œuvre dans la photo : même échelle que la pièce (largeur réelle connue) */
   function layoutRoom(f) {
     const sc = SCENES[AT.sc], iw = atBg.naturalWidth, ih = atBg.naturalHeight;
@@ -2089,8 +2099,11 @@
     atArt.style.width = Math.round(aw) + "px"; atArt.style.height = Math.round(ah) + "px";
     atArt.style.transform = `translate3d(${L}px, ${T}px, 0)`;
     atArt.style.padding = `${(AT.marg.y * ah).toFixed(1)}px ${(AT.marg.x * aw).toFixed(1)}px`;
-    atArt.style.boxShadow = `0 ${(pxm * (0.008 + 0.012 * pl)).toFixed(1)}px ${(pxm * (0.025 + 0.03 * pl)).toFixed(1)}px rgba(0,0,0,${(0.22 + 0.12 * pl).toFixed(2)}), 0 ${(pxm * 0.002).toFixed(1)}px ${(pxm * 0.004).toFixed(1)}px rgba(0,0,0,.28)`;
-    atArt.style.filter = `brightness(${sc.lumiere || 1})`;
+    /* ombre portée : elle part à l'opposé de la lumière de la pièce (sc.source), d'autant plus que l'œuvre est épaisse */
+    const sh = artShadow(sc, cx, cy, W2, H2, pxm, pl);
+    atArt.style.boxShadow = `${sh.x.toFixed(1)}px ${sh.y.toFixed(1)}px ${sh.blur.toFixed(1)}px rgba(0,0,0,${sh.a.toFixed(2)}), 0 ${(pxm * 0.002).toFixed(1)}px ${(pxm * 0.004).toFixed(1)}px rgba(0,0,0,.3)`;
+    /* un poil moins de contraste sur l'œuvre : elle se fond mieux dans la lumière de la pièce */
+    atArt.style.filter = `brightness(${sc.lumiere || 1}) contrast(${ART_CONTRASTE})`;
     atSheen.style.opacity = pl.toFixed(3);
     atSheen.style.backgroundPosition = `${(50 + AT.artU.uLight.value.x * 40).toFixed(1)}% 0`;
     const gap = Math.max(12, pxm * 0.06);
@@ -2360,11 +2373,12 @@
     ctx.drawImage(room, c.x0, c.y0, c.cw, c.ch, 0, 0, cv.width, cv.height);
     const x = (A.cx - A.aw / 2 - c.x0) * k, y = (A.cy - A.ah / 2 - c.y0) * k, w = A.aw * k, h = A.ah * k, m = A.pxm * k;
     /* ombre douce sur le mur, puis l'œuvre (éclairée comme la pièce) */
+    const sh = artShadow(sc, A.cx, A.cy, iw, ih, A.pxm, 1);
     ctx.save();
-    ctx.shadowColor = "rgba(0,0,0,.34)"; ctx.shadowBlur = m * 0.035; ctx.shadowOffsetY = m * 0.014;
+    ctx.shadowColor = `rgba(0,0,0,${sh.a.toFixed(2)})`; ctx.shadowBlur = sh.blur * k; ctx.shadowOffsetX = sh.x * k; ctx.shadowOffsetY = sh.y * k;
     ctx.fillStyle = "#222"; ctx.fillRect(x, y, w, h);
     ctx.restore();
-    if (sc.lumiere && sc.lumiere !== 1) ctx.filter = `brightness(${sc.lumiere})`;
+    ctx.filter = `brightness(${sc.lumiere || 1}) contrast(${ART_CONTRASTE})`;
     ctx.drawImage(art.canvas, x, y, w, h);
     ctx.filter = "none";
     /* léger reflet du plexiglas */
