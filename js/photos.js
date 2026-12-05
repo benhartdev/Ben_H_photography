@@ -22,9 +22,24 @@ const DOSSIER_PHOTOS = "photos-web/";   // copies allégées (les originaux rest
    Si un fichier est absent, le site joue une ambiance générée automatiquement. */
 const MUSIQUE = "son/ambiance.mp3";
 
+/* SON 3D : CHAQUE PHOTO A SON AMBIANCE
+   En avançant, on entend l'ambiance du lieu de chaque photo : elle vient de son côté (gauche ou droite),
+   monte quand on s'approche et passe derrière soi quand on la dépasse. Au casque, c'est le plus fort.
+   - son: "metro" dans un chapitre    → toutes ses photos
+   - son: "pluie" dans une photo      → cette photo seulement (prioritaire)
+   - son: null dans une photo         → cette photo reste silencieuse
+   Ambiances fabriquées par le site : "ville", "metro", "pluie", "vent", "eau", "usine", "oiseaux", "foule"
+   Un vrai enregistrement marche aussi : son: "son/ambiances/pont.mp3"
+   Réglages : volume des ambiances (1 = normal), baisse de la musique près d'une photo (0 à 1),
+   portée = distance d'écoute (plus grand = on entend de plus loin).
+   actif : false = ambiances coupées (essai du 05/12/2026 pas concluant : la musique seule rend mieux).
+           Les réglages sont gardés pour une prochaine idée (intro sonore street : métro, gare, machinerie…). */
+const SONS_3D = { actif: false, volume: 1, baisseMusique: 0.35, portee: 15 };
+
 const CHAPITRES = [
   {
     titre: "Bir-Hakeim",
+    son: "metro",
     sousTitre: "Le viaduc, la nuit",
     photos: [
       { f: "Bir Hakeim le mastodonte.jpg", titre: "Le mastodonte", lieu: "Paris", w: 5906, h: 3795 },
@@ -34,11 +49,12 @@ const CHAPITRES = [
       { f: "BENH9920-Modifier.jpg", titre: "Pilier de nuit", lieu: "Paris", w: 5346, h: 3564 },
       { f: "bir-hakeim-light_300dpi_180_79_98.jpg", titre: "Lumières", lieu: "Paris", w: 21260, h: 9447 },
       { f: "ben-H7041_clean.jpg", titre: "L'arche", lieu: "Paris", w: 5577, h: 3584 },
-      { f: "BENH7331_300dpi_180cm.jpg", titre: "Rive droite", lieu: "Paris", w: 21260, h: 9338 }
+      { f: "BENH7331_300dpi_180cm.jpg", son: "eau", titre: "Rive droite", lieu: "Paris", w: 21260, h: 9338 }
     ]
   },
   {
     titre: "Architecture",
+    son: "vent",
     sousTitre: "Lignes, courbes et vertiges",
     photos: [
       { f: "Sans-titre-H--1.jpg", titre: "Sans titre", w: 5716, h: 2858 },
@@ -50,7 +66,7 @@ const CHAPITRES = [
       { f: "BENH0106-Modifier.jpg", titre: "Spirale", w: 7178, h: 5022 },
       { f: "BENH7140-Modifier.jpg", titre: "Courbes", lieu: "La Défense", w: 16304, h: 23622 },
       { f: "wipeout_100_100_300dpi_web.jpg", titre: "Wipeout", w: 11811, h: 11811 },
-      { f: "Jardin-des-plantes-300dpi_75_100_web.jpg", titre: "Grandes serres", lieu: "Jardin des Plantes", w: 8858, h: 11816 },
+      { f: "Jardin-des-plantes-300dpi_75_100_web.jpg", son: "oiseaux", titre: "Grandes serres", lieu: "Jardin des Plantes", w: 8858, h: 11816 },
       { f: "ben H.ben H.BENH3507 - Mod-4 - Mod.jpg", titre: "Structure", w: 3840, h: 2503 },
       { f: "prison_300dpi_100_150_web.jpg", titre: "Prison", w: 11811, h: 17715 },
       { f: "IMG_6181-Modifier.jpg", titre: "Fenêtre", w: 3029, h: 4512 }
@@ -58,37 +74,40 @@ const CHAPITRES = [
   },
   {
     titre: "Ville & nuit",
+    son: "ville",
     sousTitre: "Quand la ville s'allume",
     photos: [
       { f: "eiffel-4.jpg", titre: "Dame de fer", lieu: "Paris", w: 4011, h: 2665 },
       { f: "248A5242-Modifier.jpg", titre: "Traînées de lumière", w: 5760, h: 3840 },
       { f: "BENH7159-Modifier-Modifier.jpg", titre: "Descente", w: 5739, h: 2660 },
-      { f: "Arbre-300dpi_60_90_web.jpg", titre: "L'arbre", w: 7087, h: 10630 },
-      { f: "248A3444-catalogue_srvb.jpg", titre: "Ruelle", w: 5379, h: 3026 },
-      { f: "BENH8589.jpg", titre: "Quai", w: 5734, h: 2867 }
+      { f: "Arbre-300dpi_60_90_web.jpg", son: "vent", titre: "L'arbre", w: 7087, h: 10630 },
+      { f: "248A3444-catalogue_srvb.jpg", son: "pluie", titre: "Ruelle", w: 5379, h: 3026 },
+      { f: "BENH8589.jpg", son: "eau", titre: "Quai", w: 5734, h: 2867 }
     ]
   },
   {
     titre: "Industrie",
+    son: "usine",
     sousTitre: "La beauté des machines",
     photos: [
       { f: "BENH4884-Modifier.jpg", titre: "Le colosse", w: 15748, h: 10499 },
       { f: "Autoportrait-300dpi_80_53_34.jpg", titre: "Autoportrait", w: 9449, h: 6300 },
       { f: "BENH4950-Modifier-Modifier.jpg", titre: "Coursive", w: 5401, h: 2480 },
       { f: "BENH6644-Modifier.jpg", titre: "Souterrain", w: 5626, h: 2491 },
-      { f: "BENH0708-Modifier.jpg", titre: "Chantier naval", w: 5760, h: 2880 },
-      { f: "BENH2182-Modifier-Modifier.jpg", titre: "Locomotive", w: 5749, h: 3234 },
-      { f: "BENH2188-Modifier.jpg", titre: "En gare", w: 5724, h: 2544 }
+      { f: "BENH0708-Modifier.jpg", son: "eau", titre: "Chantier naval", w: 5760, h: 2880 },
+      { f: "BENH2182-Modifier-Modifier.jpg", son: "metro", titre: "Locomotive", w: 5749, h: 3234 },
+      { f: "BENH2188-Modifier.jpg", son: "metro", titre: "En gare", w: 5724, h: 2544 }
     ]
   },
   {
     titre: "Nature",
+    son: "oiseaux",
     sousTitre: "Le vivant, en plein vol",
     photos: [
       { f: "248A9205-Modifier.jpg", titre: "Atterrissage", w: 5760, h: 3240 },
       { f: "248A9156-Modifier.jpg", titre: "Envol", w: 5134, h: 2888 },
       { f: "248A9161.jpg", titre: "Le chasseur", w: 5760, h: 3840 },
-      { f: "ETREUTAT.jpg", titre: "La chapelle", lieu: "Étretat", w: 5760, h: 3240 },
+      { f: "ETREUTAT.jpg", son: "eau", titre: "La chapelle", lieu: "Étretat", w: 5760, h: 3240 },
       { f: "Au-petit-reveil_300dpi_130_70_web.jpg", titre: "Au petit réveil", w: 15354, h: 8267 },
       { f: "BENH1491-Modifier.jpg", titre: "La passerelle", w: 4754, h: 2377 }
     ]
@@ -157,6 +176,7 @@ const CHAPITRES_OBJETS = [
 const CHAPITRES_VOYAGES = [
   {
     titre: "Visages",
+    son: "foule",
     sousTitre: "Le monde dans un regard",
     photos: [
       { f: "BENH0208-Modifier-Modifier.jpg", titre: "Le turban", w: 2560, h: 1707 },
@@ -168,7 +188,7 @@ const CHAPITRES_VOYAGES = [
       { f: "BENH1153-Modifier.jpg", titre: "Les lunettes", w: 2560, h: 1707 },
       { f: "BENH2059-Modifier.jpg", titre: "Le marchand", w: 2560, h: 1707 },
       { f: "BENH2101-Modifier.jpg", titre: "La main levée", w: 1920, h: 2560 },
-      { f: "BENH2272-Modifier.jpg", titre: "Sur les rails", w: 2560, h: 1920 },
+      { f: "BENH2272-Modifier.jpg", son: "metro", titre: "Sur les rails", w: 2560, h: 1920 },
       { f: "BENH2386-Modifier.jpg", titre: "Le porteur", w: 2560, h: 1440 },
       { f: "BENH2768.jpg", titre: "Le voile rouge", w: 1270, h: 953 },
       { f: "BENH2902.jpg", titre: "Dans la foule", w: 2560, h: 1707 },
@@ -178,24 +198,26 @@ const CHAPITRES_VOYAGES = [
   },
   {
     titre: "Enfances",
+    son: "foule",
     sousTitre: "Rires et poussière",
     photos: [
       { f: "BENH0275.jpg", titre: "Le salut", w: 2560, h: 1440 },
       { f: "BENH0232.jpg", titre: "Le petit", w: 2560, h: 1707 },
       { f: "BENH0293.jpg", titre: "Le sourire", w: 2560, h: 1600 },
       { f: "BENH1050.jpg", titre: "Les mains sur les hanches", w: 2560, h: 1707 },
-      { f: "BENH1051.jpg", titre: "Éclaboussures", w: 2560, h: 1707 },
+      { f: "BENH1051.jpg", son: "eau", titre: "Éclaboussures", w: 2560, h: 1707 },
       { f: "BENH1052.jpg", titre: "La joie", w: 2560, h: 1440 },
       { f: "BENH1054.jpg", titre: "Les frères", w: 2560, h: 1440 },
       { f: "BENH1063-Modifier.jpg", titre: "La bande", w: 2560, h: 1707 },
       { f: "BENH1200.jpg", titre: "Les décombres", w: 2560, h: 1707 },
       { f: "IMG_6013.jpg", titre: "Dans les bras", w: 2278, h: 1708 },
-      { f: "IMG_6018-Modifier.jpg", titre: "Le bain", w: 2560, h: 1707 },
+      { f: "IMG_6018-Modifier.jpg", son: "eau", titre: "Le bain", w: 2560, h: 1707 },
       { f: "Portrait-enfant-boeuf_300dpi_54_30.jpg", titre: "L'enfant et le buffle", annee: 2009, w: 2560, h: 1422 }
     ]
   },
   {
     titre: "Rencontres",
+    son: "foule",
     sousTitre: "Sur la route",
     photos: [
       { f: "BENH3202.jpg", titre: "Les voyageuses", w: 1953, h: 1300 },
@@ -211,13 +233,14 @@ const CHAPITRES_VOYAGES = [
   },
   {
     titre: "Horizons",
+    son: "vent",
     sousTitre: "Lumières lointaines",
     photos: [
       { f: "BENH3079-Modifier.jpg", titre: "Le désert", w: 1952, h: 1096 },
       { f: "BENH3086-Modifier.jpg", titre: "Le chamelier", w: 1876, h: 1053 },
       { f: "BENH3179-Modifier.jpg", titre: "Le sable", w: 2078, h: 1154 },
-      { f: "DSC_0089.jpg", titre: "Le lac", w: 1364, h: 1819 },
-      { f: "IMG_5321.jpg", titre: "Face à l'eau", w: 2560, h: 1707 },
+      { f: "DSC_0089.jpg", son: "eau", titre: "Le lac", w: 1364, h: 1819 },
+      { f: "IMG_5321.jpg", son: "eau", titre: "Face à l'eau", w: 2560, h: 1707 },
       { f: "BENH1949-2.jpg", titre: "Le passage", w: 1707, h: 2560 },
       { f: "BENH0861.jpg", titre: "La sortie", w: 1920, h: 2560 }
     ]

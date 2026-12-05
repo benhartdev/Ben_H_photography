@@ -263,6 +263,7 @@
       (ch.photos || []).forEach((p) => {
         const it = {
           ...p, chapter: c, world: w, index: w.items.length, z,
+          son: p.son !== undefined ? p.son : ch.son !== undefined ? ch.son : cfg.son || null,
           side: w.items.length % 2 ? 1 : -1,
           ratio: p.w && p.h ? p.w / p.h : 1.5,
           url: (cfg.dossier || "photos/") + encodeURIComponent(p.f),
@@ -989,7 +990,9 @@
     const ctx = new AC();
     const master = ctx.createGain(); master.gain.value = 0; master.connect(ctx.destination);
     const filter = ctx.createBiquadFilter(); filter.type = "lowpass"; filter.frequency.value = 18000; filter.Q.value = 0.6;
-    filter.connect(master);
+    const duck = ctx.createGain(); duck.gain.value = 1;   /* la musique baisse un peu quand on passe près d'une photo qui « sonne » */
+    filter.connect(duck); duck.connect(master);
+    const ambBus = ctx.createGain(); ambBus.gain.value = 0; ambBus.connect(master);
     const synthGain = ctx.createGain(); synthGain.gain.value = 0; synthGain.connect(filter);
     const buf = ctx.createBuffer(1, ctx.sampleRate * 2, ctx.sampleRate);
     const data = buf.getChannelData(0);
@@ -998,7 +1001,7 @@
     const nf = ctx.createBiquadFilter(); nf.type = "bandpass"; nf.frequency.value = 500; nf.Q.value = 0.7;
     const ng = ctx.createGain(); ng.gain.value = 0;
     noise.connect(nf); nf.connect(ng); ng.connect(master); noise.start();
-    return { ctx, master, filter, nf, ng, synthGain, tracks: new Map(), usingSynth: false, synthStarted: false };
+    return { ctx, master, filter, duck, ambBus, nf, ng, synthGain, tracks: new Map(), usingSynth: false, synthStarted: false };
   }
   /* la piste musicale d'un univers (créée une seule fois, partagée si deux univers ont la même) */
   /* « musique » peut être un seul fichier ou une liste : les morceaux s'enchaînent, puis la liste recommence */
@@ -1086,6 +1089,186 @@
     if (on) audio.ctx.resume();
     audio.master.gain.setTargetAtTime(on ? 1 : 0, now, on ? 0.6 : 0.3);
     applyWorldAudio();
+  }
+  /* ---------- 8 bis. Son 3D : chaque photo a son ambiance (métro, pluie, ville…) ----------
+     Le son est placé sur la photo : il vient de gauche ou de droite, monte quand on s'approche,
+     passe derrière soi quand on la dépasse (au casque, c'est saisissant).
+     Les ambiances sont fabriquées ici même (aucun fichier à charger) ; on peut aussi donner un vrai
+     enregistrement : son: "son/ambiances/mon-son.mp3" (voir js/photos.js). */
+  const AMB_CFG = Object.assign({ volume: 1, baisseMusique: 0.35, portee: 15 }, typeof SONS_3D !== "undefined" ? SONS_3D : {});
+  const ambBufs = new Map(), ambLive = new Map();
+  let ambDuck = 0;
+  /* fabrique une boucle de 8 à 9 s ; la fin se fond dans le début (aucune coupure audible) */
+  function synthAmbiance(type, sr) {
+    const L = type === "metro" ? 8.8 : 8, X = 1;
+    const N = Math.round((L + X) * sr), d = new Float32Array(N);
+    const R = Math.random, tau = Math.PI * 2;
+    let b = 0;   /* bruit « brun » (grave, doux) */
+    const brown = () => (b = (b + 0.02 * (R() * 2 - 1)) / 1.02) * 3.5;
+    const lp = (f) => { const a = Math.exp(-tau * f / sr); let y = 0; return (x) => (y = (1 - a) * x + a * y); };
+    const bp = (f, q) => {   /* filtre « résonant » simple (pour les voix, les sifflements) */
+      const w0 = tau * f / sr, al = Math.sin(w0) / (2 * q), c = Math.cos(w0), a0 = 1 + al;
+      let x1 = 0, x2 = 0, y1 = 0, y2 = 0;
+      return (x) => { const y = (al * x - al * x2 + 2 * c * y1 - (1 - al) * y2) / a0; x2 = x1; x1 = x; y2 = y1; y1 = y; return y; };
+    };
+    /* ondes lentes qui bouclent parfaitement sur L secondes */
+    const slow = (t, k, ph) => 0.5 + 0.5 * Math.sin(tau * (k * t / L) + ph);
+    const add = (t0, len, fn) => { const i0 = Math.max(0, Math.round(t0 * sr)), n = Math.round(len * sr); for (let i = 0; i < n && i0 + i < N; i++) d[i0 + i] += fn(i / sr); };
+    const ping = (t0, f, dec, amp) => add(t0, Math.min(3, 6 / dec), (t) => Math.sin(tau * f * t) * Math.exp(-t * dec) * amp);
+    const burst = (t0, dec, amp, cut) => { const g = lp(cut); add(t0, Math.min(1, 7 / dec), (t) => g(R() * 2 - 1) * Math.exp(-t * dec) * amp); };
+
+    if (type === "metro") {
+      const g = lp(180);
+      for (let i = 0; i < N; i++) { const t = i / sr; d[i] = g(brown()) * 1.4 * (0.75 + 0.25 * slow(t, 1, 0)); }
+      for (let t = 0.3; t < L + X; t += 1.1) { [0, 0.13].forEach((o) => { burst(t + o, 45, 0.9, 1400); ping(t + o, 62, 18, 0.5); }); }
+      add(3.2, 2.6, (t) => Math.sin(tau * (2650 + 40 * Math.sin(tau * 5 * t)) * t) * Math.sin(Math.PI * t / 2.6) * 0.045);   /* crissement */
+    } else if (type === "pluie") {
+      const g1 = lp(6500), g2 = lp(900);
+      for (let i = 0; i < N; i++) { const t = i / sr, w = R() * 2 - 1; d[i] = (g1(w) - g2(w)) * 0.55 * (0.85 + 0.15 * slow(t, 2, 1)) + g2(brown()) * 0.12; }
+      for (let k = 0; k < (L + X) * 55; k++) burst(R() * (L + X), 260 + R() * 300, 0.25 + R() * 0.5, 3500 + R() * 4000);
+      for (let k = 0; k < (L + X) * 3; k++) ping(R() * (L + X), 900 + R() * 1400, 90, 0.08);   /* gouttes dans une flaque */
+    } else if (type === "vent") {
+      let y = 0;
+      const whistle = bp(720, 9);
+      for (let i = 0; i < N; i++) {
+        const t = i / sr, m = slow(t, 1, 0) * 0.6 + slow(t, 3, 2) * 0.4, f = 160 + 700 * m, a = Math.exp(-tau * f / sr);
+        y = (1 - a) * (R() * 2 - 1) + a * y;
+        d[i] = y * (0.35 + 1.1 * m) * 2.2 + whistle(y) * 0.6 * slow(t, 2, 4) ** 3;
+      }
+    } else if (type === "eau") {
+      const g = lp(650), h = lp(2600);
+      for (let i = 0; i < N; i++) {
+        const t = i / sr, wave = Math.max(0, Math.sin(tau * t * 0.55 + 1.2 * Math.sin(tau * t / L * 2))) ** 2;
+        d[i] = g(brown()) * 1.2 * (0.4 + 0.6 * wave) + h(R() * 2 - 1) * 0.12 * wave;
+      }
+      for (let k = 0; k < (L + X) * 6; k++) { const t0 = R() * (L + X), f0 = 280 + R() * 500; add(t0, 0.05, (t) => Math.sin(tau * (f0 + 9000 * t) * t) * Math.exp(-t * 70) * 0.18); }   /* clapotis */
+    } else if (type === "usine") {
+      const g = lp(120);
+      for (let i = 0; i < N; i++) { const t = i / sr; d[i] = g(brown()) * 1.1 + (Math.sin(tau * 50 * t) * 0.09 + Math.sin(tau * 100 * t) * 0.05 + Math.sin(tau * 150 * t) * 0.025) * (0.8 + 0.2 * slow(t, 1, 0)); }
+      for (let t = 0.6; t < L + X; t += 2 + R() * 1.4) {   /* coups métalliques au loin */
+        const k = 0.5 + R() * 0.5;
+        [523, 1187, 2034, 3401, 4720].forEach((f, j) => ping(t, f * (0.9 + R() * 0.2), 4 + j * 2.5, 0.12 * k / (j + 1)));
+        burst(t, 30, 0.6 * k, 300);
+      }
+    } else if (type === "oiseaux") {
+      const g = lp(500);
+      for (let i = 0; i < N; i++) { const t = i / sr; d[i] = g(R() * 2 - 1) * 0.35 * (0.6 + 0.4 * slow(t, 1, 0)); }
+      for (let k = 0; k < 9; k++) {   /* petites phrases de 3 à 7 notes */
+        let t0 = R() * (L + X - 1.5); const base = 2600 + R() * 2600, notes = 3 + Math.floor(R() * 5), up = R() < 0.5;
+        for (let n = 0; n < notes; n++) {
+          const f0 = base * (1 + (R() - 0.5) * 0.3), len = 0.05 + R() * 0.08, sw = (up ? 1 : -1) * (800 + R() * 1600);
+          add(t0, len, (t) => Math.sin(tau * (f0 + sw * t / len * 0.5) * t) * Math.sin(Math.PI * t / len) * 0.22);
+          t0 += len + 0.03 + R() * 0.07;
+        }
+      }
+    } else if (type === "foule") {
+      /* brouhaha : des « voix » de bruit filtré, au rythme des syllabes */
+      const voices = Array.from({ length: 6 }, () => ({ f1: bp(350 + R() * 400, 3), f2: bp(1100 + R() * 900, 4), ph: R() * tau, sp: 3 + R() * 3, lvl: 0.5 + R() * 0.5, on: R() * tau }));
+      const g = lp(400);
+      for (let i = 0; i < N; i++) {
+        const t = i / sr; let v = 0;
+        for (const o of voices) {
+          const n = R() * 2 - 1, syl = Math.max(0, Math.sin(tau * o.sp * t + o.ph + Math.sin(tau * t * 0.7 + o.on) * 2)) ** 1.5;
+          const talk = 0.3 + 0.7 * slow(t, 1 + (o.on > 3 ? 1 : 0), o.on);
+          v += (o.f1(n) + o.f2(n) * 0.6) * syl * talk * o.lvl;
+        }
+        d[i] = v * 0.9 + g(brown()) * 0.5;
+      }
+    } else {   /* ville (par défaut) : rumeur, voitures qui passent au loin */
+      const g = lp(160), h = lp(3000);
+      for (let i = 0; i < N; i++) { const t = i / sr; d[i] = g(brown()) * 1.2 + h(R() * 2 - 1) * 0.04; }
+      for (let k = 0; k < 4; k++) {
+        const t0 = (k / 4) * L + R() * 1.2, len = 2.4 + R() * 1.6, f = lp(600 + R() * 900);
+        add(t0, len, (t) => f(R() * 2 - 1) * Math.exp(-(((t - len / 2) / (len / 5)) ** 2)) * 0.9);
+      }
+      if (R() < 0.8) { const t0 = 1 + R() * 5; [440, 554].forEach((fq) => add(t0, 0.45, (t) => Math.sign(Math.sin(tau * fq * t)) * 0.03 * Math.min(1, t * 30, (0.45 - t) * 30))); }   /* klaxon lointain */
+    }
+    /* fondu de la fin dans le début, puis volume homogène d'une ambiance à l'autre */
+    const n = Math.round(L * sr), x = N - n;
+    for (let i = 0; i < x; i++) { const k = i / x; d[i] = d[i] * k + d[n + i] * (1 - k); }
+    let rms = 0; for (let i = 0; i < n; i += 4) rms += d[i] * d[i];
+    rms = Math.sqrt(rms / (n / 4)) || 1;
+    const gain = (type === "oiseaux" ? 0.12 : 0.16) / rms;
+    const out = new Float32Array(n);
+    for (let i = 0; i < n; i++) out[i] = Math.tanh(d[i] * gain);   /* les pics sont arrondis, jamais écrêtés */
+    return out;
+  }
+  function ambBuffer(type) {
+    if (ambBufs.has(type)) return ambBufs.get(type);
+    const { ctx } = audio;
+    let p;
+    if (/[./]/.test(type)) {   /* un vrai enregistrement */
+      p = fetch(encodeURI(type)).then((r) => r.arrayBuffer()).then((ab) => new Promise((res, rej) => ctx.decodeAudioData(ab, res, rej))).catch(() => null);
+    } else {
+      p = new Promise((res) => setTimeout(() => {
+        const data = synthAmbiance(type, 32000);
+        const buf = ctx.createBuffer(1, data.length, 32000);
+        buf.getChannelData(0).set(data);
+        res(buf);
+      }, 0));
+    }
+    ambBufs.set(type, p);
+    return p;
+  }
+  function ambStart(it) {
+    const { ctx, ambBus } = audio;
+    const v = { g: ctx.createGain(), p: ctx.createPanner(), src: null, lvl: 0, dead: false };
+    v.g.gain.value = 0;
+    v.p.panningModel = "HRTF"; v.p.distanceModel = "inverse"; v.p.refDistance = 2.2; v.p.rolloffFactor = 1.1;
+    v.g.connect(v.p); v.p.connect(ambBus);
+    ambLive.set(it, v);
+    ambBuffer(it.son).then((buf) => {
+      if (!buf || v.dead) return;
+      v.src = ctx.createBufferSource(); v.src.buffer = buf; v.src.loop = true;
+      v.src.connect(v.g); v.src.start(0, Math.random() * buf.duration);
+    });
+  }
+  function ambStop(it, v) {
+    v.dead = true; ambLive.delete(it);
+    try { if (v.src) v.src.stop(); } catch (e) {}
+    v.g.disconnect(); v.p.disconnect();
+  }
+  const setP = (prm, x, ta) => prm.setTargetAtTime(x, ta, 0.05);
+  const ambFwd = new THREE.Vector3(), ambUp = new THREE.Vector3();
+  function updateAmbiances(dt) {
+    if (AMB_CFG.actif === false && !ambLive.size) return;   /* ambiances coupées : rien à faire (la musique reste seule) */
+    const { ctx, ambBus, duck } = audio, ta = ctx.currentTime, Lr = ctx.listener;
+    /* l'auditeur, c'est la caméra */
+    const cp = camera.position;
+    ambFwd.set(0, 0, -1).applyQuaternion(camera.quaternion); ambUp.set(0, 1, 0).applyQuaternion(camera.quaternion);
+    if (Lr.positionX) {
+      setP(Lr.positionX, cp.x, ta); setP(Lr.positionY, cp.y, ta); setP(Lr.positionZ, cp.z, ta);
+      setP(Lr.forwardX, ambFwd.x, ta); setP(Lr.forwardY, ambFwd.y, ta); setP(Lr.forwardZ, ambFwd.z, ta);
+      setP(Lr.upX, ambUp.x, ta); setP(Lr.upY, ambUp.y, ta); setP(Lr.upZ, ambUp.z, ta);
+    } else { Lr.setPosition(cp.x, cp.y, cp.z); Lr.setOrientation(ambFwd.x, ambFwd.y, ambFwd.z, ambUp.x, ambUp.y, ambUp.z); }
+    /* ambiances audibles : dans l'univers en cours, en avançant (pas à l'accueil, ni dans l'Atelier) */
+    const active = AMB_CFG.actif !== false && soundOn && entered && !hubReturn && (mode === "travel" || mode === "focus" || mode === "index");
+    /* on prépare d'avance les ambiances de l'univers, une à une (évite un à-coup en avançant) */
+    if (active && W.ambWarm !== true) {
+      W.ambWarm = true;
+      const types = [...new Set(W.items.map((it) => it.son).filter(Boolean))];
+      types.forEach((t, i) => setTimeout(() => ambBuffer(t), 200 + i * 350));
+    }
+    const R = AMB_CFG.portee;
+    const near = active ? W.items.filter((it) => it.son && Math.abs(cp.z - it.z) < R).sort((a, b) => Math.abs(cp.z - a.z) - Math.abs(cp.z - b.z)).slice(0, 4) : [];
+    for (const it of near) if (!ambLive.has(it)) ambStart(it);
+    let sum = 0;
+    for (const [it, v] of ambLive) {
+      const dz = Math.abs(cp.z - it.z);
+      /* fondu aux bords de la zone d'écoute ; photo ouverte : son ambiance passe devant, les autres s'effacent */
+      let want = near.includes(it) ? 1 - smooth(R * 0.6, R, dz) : 0;
+      if (mode === "focus") want = it === focusItem ? 1.6 : want * 0.15;
+      v.lvl = lerp(v.lvl, want, 1 - Math.pow(0.02, dt));
+      v.g.gain.setTargetAtTime(v.lvl, ta, 0.08);
+      const m = it.mesh.position;
+      if (v.p.positionX) { setP(v.p.positionX, m.x, ta); setP(v.p.positionY, m.y, ta); setP(v.p.positionZ, m.z, ta); }
+      else v.p.setPosition(m.x, m.y, m.z);
+      sum += v.lvl * Math.max(0, 1 - dz / R);
+      if (!near.includes(it) && v.lvl < 0.01 && !(mode === "focus" && it === focusItem)) ambStop(it, v);
+    }
+    ambBus.gain.setTargetAtTime(active ? AMB_CFG.volume : 0, ta, active ? 0.4 : 0.15);
+    ambDuck = lerp(ambDuck, active ? Math.min(1, sum) : 0, 1 - Math.pow(0.1, dt));
+    duck.gain.setTargetAtTime(1 - AMB_CFG.baisseMusique * ambDuck, ta, 0.3);
   }
   function chime() {
     if (!audio || !soundOn) return;
@@ -1687,7 +1870,7 @@
     scene.add(g);
     /* mur de galerie : une lumière douce tombe sur l'œuvre et la suit quand elle change de taille */
     AT.wallU = { uC: { value: new THREE.Vector2(0.45, 1.5) }, uS: { value: new THREE.Vector2(0.9, 0.6) } };
-    const wall = new THREE.Mesh(new THREE.PlaneGeometry(18, 8), new THREE.ShaderMaterial({
+    const wall = new THREE.Mesh(new THREE.PlaneGeometry(120, 80), new THREE.ShaderMaterial({
       uniforms: AT.wallU,
       vertexShader: `varying vec2 vP; void main(){ vP = position.xy + vec2(0.0, 4.0); gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
       fragmentShader: `
@@ -1696,8 +1879,7 @@
           vec2 d = (vP - uC) / (uS * vec2(0.75, 0.8) + 0.7);
           float l = exp(-dot(d, d) * 1.5);
           float topLight = smoothstep(0.0, 6.0, vP.y);
-          vec3 col = vec3(0.038, 0.038, 0.042) + vec3(0.135, 0.13, 0.122) * l + vec3(0.015) * topLight;
-          gl_FragColor = vec4(col, 1.0);
+          gl_FragColor = vec4(0.0, 0.0, 0.0, 1.0);   /* noir profond : plus de halo ni de lumière (demande de Benjamin) */
         }`
     }));
     wall.position.set(0, 4, 0);
@@ -1719,10 +1901,10 @@
     floor.position.set(0, 0, 6);
     floor.renderOrder = 2;
     /* l'œuvre : plexiglas brillant (reflet qui glisse) ou papier d'art mat avec marge blanche */
-    AT.artU = { uTex: { value: blank }, uPlexi: { value: 1 }, uMarg: { value: AT.marg }, uLight: { value: new THREE.Vector2() }, uRefl: { value: 0 } };
+    AT.artU = { uTex: { value: blank }, uPlexi: { value: 1 }, uMarg: { value: AT.marg }, uLight: { value: new THREE.Vector2() }, uRefl: { value: 0 }, uFade: { value: 0 } };
     const ART_VERT = `varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`;
     const ART_FRAG = `
-      uniform sampler2D uTex; uniform float uPlexi; uniform vec2 uMarg; uniform vec2 uLight; uniform float uRefl;
+      uniform sampler2D uTex; uniform float uPlexi; uniform vec2 uMarg; uniform vec2 uLight; uniform float uRefl; uniform float uFade;
       varying vec2 vUv;
       void main(){
         vec2 uv = vUv;
@@ -1730,11 +1912,8 @@
         float inImg = step(0.0, iuv.x) * step(iuv.x, 1.0) * step(0.0, iuv.y) * step(iuv.y, 1.0);
         vec3 paper = vec3(0.90, 0.89, 0.86);
         vec3 col = mix(paper, texture2D(uTex, clamp(iuv, 0.0, 1.0)).rgb, inImg);
-        col *= 0.86 + 0.14 * uv.y;
-        float band = uv.x * 0.8 + uv.y * 0.45;
-        float s1 = smoothstep(0.09, 0.0, abs(band - (0.62 + uLight.x * 0.45)));
-        float s2 = smoothstep(0.03, 0.0, abs(band - (0.84 + uLight.x * 0.45)));
-        col += uPlexi * (vec3(1.0) * (s1 * 0.13 + s2 * 0.08) + 0.02);
+        /* galerie : seulement la photo, sur le noir, qui arrive en fondu */
+        col *= smoothstep(0.0, 1.0, uFade);
         float a = 1.0;
         if (uRefl > 0.5) a = (1.0 - smoothstep(0.0, 0.45, uv.y)) * 0.16;
         gl_FragColor = vec4(col, a);
@@ -1754,9 +1933,12 @@
     grd.addColorStop(0, "rgba(0,0,0,0.75)"); grd.addColorStop(1, "rgba(0,0,0,0)");
     sx.fillStyle = grd; sx.fillRect(0, 0, 256, 256);
     AT.shadow = new THREE.Mesh(quad, new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(sc), transparent: true, depthWrite: false, fog: false }));
-    g.add(wall, floor, AT.refl, AT.shadow, AT.edge, AT.art);
+    g.add(wall, AT.art);   /* sol, reflet, ombre et tranche retirés : noir profond, la photo seule */
   }
 
+  /* panneau en bas de l'écran (téléphone) ou à droite : on le lit sur la page elle-même,
+     pour que le placement de l'œuvre suive toujours la mise en page réelle */
+  const panelBelow = () => { const p = $(".atelier__panel"); return p.offsetWidth > innerWidth * 0.8; };
   function atelierLayout() {
     const w = AT.cur.w, h = AT.cur.h, t = AT.thick;
     const cy = Math.max(1.5, h / 2 + 0.42);
@@ -1771,12 +1953,12 @@
   }
   /* cadrage : l'œuvre et son mur tiennent à côté du panneau */
   function applyAtelierView() {
-    const panel = $(".atelier__panel"), narrow = innerWidth / innerHeight < 1;
+    const panel = $(".atelier__panel"), narrow = panelBelow();
     if (narrow) camera.setViewOffset(innerWidth, innerHeight, 0, panel.offsetHeight / 2, innerWidth, innerHeight);
     else camera.setViewOffset(innerWidth, innerHeight, (panel.offsetWidth / 2) * 0.9, 0, innerWidth, innerHeight);
   }
   function atelierCamera(pos, quat) {
-    const narrow = innerWidth / innerHeight < 1, panel = $(".atelier__panel");
+    const narrow = panelBelow(), panel = $(".atelier__panel");
     const tf = Math.tan(THREE.MathUtils.degToRad(camera.fov) / 2);
     const visW = narrow ? innerWidth : innerWidth - panel.offsetWidth * 0.9;
     const visH = narrow ? innerHeight - panel.offsetHeight : innerHeight;
@@ -1799,7 +1981,7 @@
     SCENES.forEach((sc, i) => {
       const b = document.createElement("button");
       b.className = i === (AT.want >= 0 ? AT.want : AT.sc) ? "is-active" : "";
-      b.style.backgroundImage = sc.image ? `url("${encodeURI(sc.image)}")` : "radial-gradient(circle at 50% 40%, #3a3835, #0d0d0e 70%)";
+      b.style.backgroundImage = sc.image ? `url("${encodeURI(sc.image)}")` : "linear-gradient(#000, #000)";
       b.innerHTML = `<span>${sc.nom}</span>`;
       b.dataset.cursor = sc.nom;
       b.setAttribute("aria-label", "Ambiance : " + sc.nom);
@@ -1824,7 +2006,7 @@
       atRoom.classList.remove("is-swap");
       renderScenes();
     };
-    if (!sc.image) { atRoom.classList.add("is-swap"); setTimeout(show, instant ? 0 : 200); return; }
+    if (!sc.image) { atRoom.classList.add("is-swap"); if (AT.artU) AT.artU.uFade.value = 0; setTimeout(show, instant ? 0 : 200); return; }
     const load = () => {
       if (tok !== sceneTok) return;
       const im = new Image();
@@ -1842,7 +2024,7 @@
   function layoutRoom(f) {
     const sc = SCENES[AT.sc], iw = atBg.naturalWidth, ih = atBg.naturalHeight;
     if (!sc || !sc.image || !iw) return null;
-    const panel = $(".atelier__panel"), narrow = innerWidth / innerHeight < 1;
+    const panel = $(".atelier__panel"), narrow = panelBelow();
     const visW = narrow ? innerWidth : innerWidth - panel.offsetWidth;
     const visH = narrow ? innerHeight - panel.offsetHeight : innerHeight;
     /* la photo de la pièce est montrée en entier dans la partie libre de l'écran (à côté du panneau,
@@ -1949,8 +2131,30 @@
     AT.tgtMarg.set(0, 0);   /* plexiglas comme tirage d'art : image à fond perdu, sans marge blanche */
     $("#dimW b").textContent = `${fmt.dims[0]} cm`;
     $("#dimH b").textContent = `${fmt.dims[1]} cm`;
+    /* galerie : une cote par format, à la bonne proportion (la plus longue = le plus grand format) */
+    const dG = $("#dimG"), big = bigFmt(o);
+    dG.innerHTML = "";
+    o.forEach((fo, i) => {
+      const b = document.createElement("button");
+      b.className = "dimg__row" + (i === AT.fi ? " is-active" : "");
+      b.style.width = `${((fo.dims[0] / big.dims[0]) * 100).toFixed(2)}%`;
+      b.innerHTML = `<i></i><b>${fo.nom} — ${fo.dims[0]} × ${fo.dims[1]} cm</b>`;
+      b.dataset.cursor = fo.nom;
+      b.addEventListener("click", () => atFormats.children[i].click());
+      dG.appendChild(b);
+    });
   }
+  /* le plus grand format proposé */
+  const bigFmt = (o) => o.reduce((a, x) => (x.dims[0] * x.dims[1] > a.dims[0] * a.dims[1] ? x : a));
   function updateAtelier(dt, f) {
+    /* galerie (fond noir, sans repère) : la photo garde toujours la même taille ;
+       les formats se lisent sur les trois cotes en dessous */
+    const gal = !(SCENES[AT.sc] && SCENES[AT.sc].image);
+    if (gal !== AT.gal) { AT.gal = gal; $("#atelier").classList.toggle("is-gal", gal); }
+    if (AT.offer) {
+      const ref = gal ? bigFmt(AT.offer) : AT.offer[AT.fi];
+      AT.tgt.w = ref.dims[0] / 100; AT.tgt.h = ref.dims[1] / 100;
+    }
     AT.cur.w = lerp(AT.cur.w, AT.tgt.w, f(0.1));
     AT.cur.h = lerp(AT.cur.h, AT.tgt.h, f(0.1));
     AT.thick = lerp(AT.thick, AT.tgtThick, f(0.1));
@@ -1958,6 +2162,7 @@
     AT.artU.uPlexi.value = lerp(AT.artU.uPlexi.value, AT.tgtPlexi, f(0.1));
     AT.edge.material.opacity = 0.3 + 0.35 * AT.artU.uPlexi.value;
     AT.artU.uTex.value = (AT.it && (AT.it.hiTex || AT.it.lowTex)) || blank;
+    if (AT.artU.uTex.value !== blank) AT.artU.uFade.value = Math.min(1, AT.artU.uFade.value + dt / 1.8);
     const lx = 0.15;   /* reflet du plexiglas fixe (il ne glisse plus avec la souris) */
     AT.artU.uLight.value.x = lerp(AT.artU.uLight.value.x, lx, f(0.06));
     atelierLayout();
@@ -1979,6 +2184,7 @@
     const dW = $("#dimW"); dW.style.transform = `translate3d(${l[0].toFixed(1)}px, ${l[1].toFixed(1)}px, 0)`; dW.style.width = `${(r[0] - l[0]).toFixed(1)}px`;
     const t = P(ax + w / 2 + 0.12, cy + h / 2, z), b = P(ax + w / 2 + 0.12, cy - h / 2, z);
     const dH = $("#dimH"); dH.style.transform = `translate3d(${t[0].toFixed(1)}px, ${t[1].toFixed(1)}px, 0)`; dH.style.height = `${(b[1] - t[1]).toFixed(1)}px`;
+    const dG = $("#dimG"); dG.style.transform = `translate3d(${l[0].toFixed(1)}px, ${l[1].toFixed(1)}px, 0)`; dG.style.width = `${(r[0] - l[0]).toFixed(1)}px`;
   }
 
   /* fondu au noir pour entrer et sortir de l'Atelier */
@@ -1998,6 +2204,7 @@
     if (AT.fi < 0) AT.fi = Math.max(0, offer.findIndex((o) => o.id === "moyen"));
     AT.si = prevSup in offer[AT.fi].supports ? prevSup : Object.keys(offer[AT.fi].supports)[0];
     if (prevIt && prevIt !== it && prevIt !== focusItem) dropHi(prevIt);
+    if (prevIt !== it && AT.artU) AT.artU.uFade.value = 0;
     loadHi(it);
     /* la nouvelle photo apparaît en fondu une fois chargée */
     if (atArtImg.getAttribute("src") !== it.url) {
@@ -2024,6 +2231,7 @@
      puis la pièce arrive en décélérant */
   let atDive = null;
   function enterAtelier(it, pick) {
+    if (AT.artU) AT.artU.uFade.value = 0;   /* l'œuvre arrive toujours en fondu sur le noir */
     atelierShow(it, false);
     if (!AT.opened) { AT.opened = true; if (SCENES.length > 1) AT.sc = -1; }
     /* venu d'une vue « en situation » : même pièce et même format */
@@ -2492,12 +2700,13 @@
     }
 
     /* son */
+    if (audio) updateAmbiances(dt);
     if (audio && soundOn) {
       const ta = audio.ctx.currentTime;
       const fq = audio.usingSynth ? 480 + speedFx * 2600 : mode === "focus" || mode === "index" || mode === "worlds" ? 1800 : 18000;
       audio.filter.frequency.setTargetAtTime(fq, ta, audio.usingSynth ? 0.15 : 0.6);
       if (!warp.active) {
-        audio.ng.gain.setTargetAtTime(speedFx * 0.22, ta, 0.12);
+        audio.ng.gain.setTargetAtTime(speedFx * 0.15, ta, 0.12);   /* souffle de la vitesse (baissé d'un tiers, demande de Benjamin) */
         audio.nf.frequency.setTargetAtTime(400 + speedFx * 1800, ta, 0.15);
       }
     }
@@ -2546,6 +2755,7 @@
     audioTracks: () => (audio ? [...audio.tracks.values()] : []),
     audioInfo: () => (audio ? [...audio.tracks.entries()].map(([k, t]) => `${k.split('/').pop()} volume ${t.g.gain.value.toFixed(2)} ${t.el.paused ? 'en pause' : 'joue'}`).join(' | ') : 'pas de son'),
     atelier: () => openAtelier(focusItem),
+    amb: () => [...ambLive.entries()].map(([i, v]) => `${i.titre}:${i.son}:${v.lvl.toFixed(2)}${v.src ? '' : '(prépa)'}`).join(' | ') + ` · musique×${audio ? audio.duck.gain.value.toFixed(2) : '-'}`,
     zoomInfo: () => ({ k: +zoom.k.toFixed(2), tk: +zoom.tk.toFixed(2), x: +zoom.tx.toFixed(3), y: +zoom.ty.toFixed(3), mode }),
     info: () => ({ world: W.nom, MAX_S: W.MAX_S, current, target, mode, entered, loaded: doneCount, total: totalCount, errors: worlds.flatMap((w) => w.items.filter((i) => i.state === "error").map((i) => i.url)) }),
     get items() { return W.items; },
