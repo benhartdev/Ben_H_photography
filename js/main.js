@@ -1970,6 +1970,17 @@
     const cx = AT.ax;
     /* vue fixe : l'œuvre ne bouge pas avec la souris */
     pos.set(cx, AY + top / 2 + 0.1, dist);
+    /* galerie (noir, sans repère) : la photo occupe l'essentiel de l'espace libre,
+       en gardant juste la place des cotes (à droite et en dessous) */
+    if (AT.gal) {
+      /* place réservée (en pixels) : menu en haut, cote de largeur en bas, cote de hauteur à droite */
+      const top0 = narrow ? 76 : 120, bot0 = narrow ? 64 : 90, side = narrow ? 16 : 70, dimR = narrow ? 84 : 120;
+      const availH = Math.max(80, visH - top0 - bot0), availW = Math.max(80, visW - 2 * side - dimR);
+      const hPx = Math.min(availH, (availW * AT.tgt.h) / AT.tgt.w);
+      const d = (AT.tgt.h * innerHeight) / (2 * tf * hPx), ppu = hPx / AT.tgt.h;   /* pixels par mètre à cette distance */
+      /* la photo est centrée dans la place libre (décalée vers le bas et vers la gauche) */
+      pos.set(cx + dimR / 2 / ppu, AY + tcy + (top0 - bot0) / 2 / ppu, d);
+    }
     euler.set(0, 0, 0);
     quat.setFromEuler(euler);
   }
@@ -2168,9 +2179,12 @@
     }
     const P = (x, y, z) => { tmpV.set(x, AY + y, z).project(camera); return [((tmpV.x + 1) / 2) * innerWidth, ((1 - tmpV.y) / 2) * innerHeight]; };
     const w = AT.cur.w, h = AT.cur.h, ax = AT.ax, cy = AT.cy, z = AT.thick;
-    const l = P(ax - w / 2, cy - h / 2 - 0.12, z), r = P(ax + w / 2, cy - h / 2 - 0.12, z);
+    /* écart entre l'œuvre et ses cotes : 12 cm réels, ou ~22 pixels en galerie (la photo y est agrandie) */
+    const ppm = (P(ax + w / 2, cy, z)[0] - P(ax - w / 2, cy, z)[0]) / w;
+    const g = AT.gal ? 22 / Math.max(ppm, 1) : 0.12;
+    const l = P(ax - w / 2, cy - h / 2 - g, z), r = P(ax + w / 2, cy - h / 2 - g, z);
     const dW = $("#dimW"); dW.style.transform = `translate3d(${l[0].toFixed(1)}px, ${l[1].toFixed(1)}px, 0)`; dW.style.width = `${(r[0] - l[0]).toFixed(1)}px`;
-    const t = P(ax + w / 2 + 0.12, cy + h / 2, z), b = P(ax + w / 2 + 0.12, cy - h / 2, z);
+    const t = P(ax + w / 2 + g, cy + h / 2, z), b = P(ax + w / 2 + g, cy - h / 2, z);
     const dH = $("#dimH"); dH.style.transform = `translate3d(${t[0].toFixed(1)}px, ${t[1].toFixed(1)}px, 0)`; dH.style.height = `${(b[1] - t[1]).toFixed(1)}px`;
   }
 

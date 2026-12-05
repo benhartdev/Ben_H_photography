@@ -12,7 +12,22 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,300;0,400;1,300;1,400&family=Inter:wght@300;400&family=IBM+Plex+Mono:wght@300;400&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="css/style.css?v=23">
+  <!-- Site republié ? Le téléphone peut garder l'ancienne page en mémoire (jusqu'à 10 min) :
+       on compare avec version.txt (toujours lu à neuf) et, si une version plus récente existe,
+       on recharge la page une fois. VERSION = le même numéro que les ?v= ci-dessous et que version.txt. -->
+  <script>
+    (function () {
+      var VERSION = 25;
+      if (!window.fetch) return;
+      fetch("version.txt?t=" + Date.now(), { cache: "no-store" }).then(function (r) { return r.ok ? r.text() : ""; }).then(function (t) {
+        var n = parseInt(t, 10);
+        if (!(n > VERSION)) return;
+        try { if (sessionStorage.getItem("majVersion") === String(n)) return; sessionStorage.setItem("majVersion", String(n)); } catch (e) {}
+        var u = new URL(location.href); u.searchParams.set("v", n); location.replace(u.href);
+      }).catch(function () {});
+    })();
+  </script>
+  <link rel="stylesheet" href="css/style.css?v=25">
 </head>
 <body class="is-loading">
 
@@ -217,8 +232,8 @@
   <!-- Bibliothèque 3D (Three.js) -->
   <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
   <!-- La liste de tes photos -->
-  <script src="js/photos.js?v=23"></script>
+  <script src="js/photos.js?v=25"></script>
   <!-- L'expérience -->
-  <script src="js/main.js?v=23"></script>
+  <script src="js/main.js?v=25"></script>
 </body>
 </html>

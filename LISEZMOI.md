@@ -8,8 +8,11 @@ Les effets 3D ont besoin d'un petit serveur local. Dans Git Bash, à la racine d
 Puis ouvre http://localhost:8000 dans Chrome ou Edge. Pour arrêter : Ctrl + C.
 
 Après une modification, recharge avec **Ctrl + F5** (sinon le navigateur peut garder l'ancienne version).
-Dans `index.html`, les fichiers sont appelés avec un numéro (`main.js?v=2`) : l'augmenter à chaque
+Dans `index.html`, les fichiers sont appelés avec un numéro (`main.js?v=24`) : l'augmenter à chaque
 publication oblige aussi les visiteurs à charger la nouvelle version.
+Le même numéro est écrit à trois endroits, à changer ensemble : les `?v=` de `index.html`, la ligne
+`var VERSION = …` en haut de `index.html`, et le fichier `version.txt`. Grâce à `version.txt`, un téléphone
+qui aurait gardé l'ancienne page en mémoire se recharge tout seul sur la nouvelle.
 
 ## Organisation des fichiers
 - `index.html` : textes de la page (à propos, e-mail, liens).
