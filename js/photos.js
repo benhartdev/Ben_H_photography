@@ -118,12 +118,15 @@ const CHAPITRES = [
    UNIVERS « SUBROSA STUDIO » — MISE EN VALEUR D'OBJETS D'ART
    (copies allégées dans photos-web/objets/)
    ========================================================= */
+/* Subrosa : les photos de tableaux ENTIERS (tirage: false) ne sont pas vendues en tirage photo :
+   c'est le tableau original qui se vend (à brancher : PNG détouré fourni par Benjamin, dimensions réelles, prix).
+   Les gros plans (détails) restent proposés en tirage photo. */
 const CHAPITRES_OBJETS = [
   {
     titre: "L'Œil",
     sousTitre: "Une fente de lumière dans la matière",
     photos: [
-      { f: "37.jpg", titre: "Iris", w: 2560, h: 1440 },
+      { f: "37.jpg", tirage: false, titre: "Iris", w: 2560, h: 1440 },
       { f: "38.jpg", titre: "Regard", w: 2560, h: 1440 },
       { f: "42.jpg", titre: "Fêlure", w: 2560, h: 1510 },
       { f: "43.jpg", titre: "Lisière", w: 2560, h: 1502 }
@@ -133,7 +136,7 @@ const CHAPITRES_OBJETS = [
     titre: "Indigo",
     sousTitre: "Matières profondes",
     photos: [
-      { f: "BENH1397-Edit-Edit.jpg", titre: "Lune bleue", w: 2560, h: 2560 },
+      { f: "BENH1397-Edit-Edit.jpg", tirage: false, titre: "Lune bleue", w: 2560, h: 2560 },
       { f: "BENH1403-Edit.jpg", titre: "Sédiments", w: 2560, h: 1517 },
       { f: "BENH1405-Edit.jpg", titre: "Glacier", w: 2560, h: 1552 }
     ]
@@ -142,7 +145,7 @@ const CHAPITRES_OBJETS = [
     titre: "Plumes",
     sousTitre: "Le souffle et le fil",
     photos: [
-      { f: "BENH1868-Edit-Edit.jpg", titre: "Envolée", w: 2560, h: 2560 },
+      { f: "BENH1868-Edit-Edit.jpg", tirage: false, titre: "Envolée", w: 2560, h: 2560 },
       { f: "BENH1877-Edit-Edit - Copie-tif.jpg", titre: "Tourbillon", w: 2560, h: 2560 },
       { f: "BENH1898-Edit - Copie-tif.jpg", titre: "Nid", w: 2560, h: 1707 },
       { f: "BENH1901-Edit.jpg", titre: "Duvet", w: 2560, h: 1499 }
@@ -152,7 +155,7 @@ const CHAPITRES_OBJETS = [
     titre: "Dentelle",
     sousTitre: "L'or sur la nuit",
     photos: [
-      { f: "BENH1945-Edit.jpg", titre: "Médaillon", w: 2560, h: 2560 },
+      { f: "BENH1945-Edit.jpg", tirage: false, titre: "Médaillon", w: 2560, h: 2560 },
       { f: "BENH1972-Edit ok - Copie-tif.jpg", titre: "Broderie", w: 1920, h: 2560 },
       { f: "BENH1973-Edit.jpg", titre: "Fil d'or", w: 2560, h: 1509 }
     ]
@@ -161,7 +164,7 @@ const CHAPITRES_OBJETS = [
     titre: "Constellation",
     sousTitre: "L'ensemble",
     photos: [
-      { f: "compo-tableau-cat.jpg", titre: "La constellation", w: 2560, h: 1606 }
+      { f: "compo-tableau-cat.jpg", tirage: false, titre: "La constellation", w: 2560, h: 1606 }
     ]
   }
 ];
