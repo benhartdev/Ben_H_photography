@@ -1841,7 +1841,7 @@
   };
   /* ambiances : la galerie 3D, puis les photos d'intérieur (js/photos.js → INTERIEURS) */
   const SCENES = [{ nom: "Galerie" }].concat(typeof INTERIEURS !== "undefined" ? INTERIEURS : []);
-  const atRoom = $("#atRoom"), atBg = $("#atBg"), atBlur = $("#atBlur"), atArt = $("#atArt"), atArtImg = $("#atArtImg"), atSheen = $("#atSheen");
+  const atRoom = $("#atRoom"), atBg = $("#atBg"), atBlur = $("#atBlur"), atArt = $("#atArt"), atArtImg = $("#atArtImg"), atSheen = $("#atSheen"), atHaze = $("#atHaze"), atMirror = $("#atMirror");
   const tmpV = new THREE.Vector3();
   const fmtPrice = (n) => new Intl.NumberFormat("fr-FR").format(Math.round(n)) + " €";   /* espace insécable : « 790 € » ne se coupe jamais */
   /* les tirages proposés pour une photo (formats, supports, prix, exemplaires restants) */
@@ -2024,6 +2024,7 @@
       im.onload = im.onerror = () => {
         if (tok !== sceneTok) return;
         atBg.src = im.src; atBlur.src = im.src;
+        atMirror.style.backgroundImage = `url("${im.src}")`;   /* la pièce se reflète dans le plexiglas brillant */
         (atBg.decode ? atBg.decode() : Promise.resolve()).catch(() => {}).then(show);
       };
       im.src = encodeURI(sc.image);
@@ -2117,8 +2118,17 @@
     /* un poil moins de contraste sur l'œuvre : elle se fond mieux dans la lumière de la pièce */
     atArt.style.filter = artFilter(sc, AT.it);
     AT.reflet = lerp(AT.reflet == null ? AT.tgtReflet || 0 : AT.reflet, AT.tgtReflet || 0, f(0.1));
-    atSheen.style.opacity = Math.min(pl, AT.reflet).toFixed(3);   /* reflet du plexiglas (presque rien en anti-reflet) */
-    atSheen.style.backgroundPosition = `${(50 + AT.artU.uLight.value.x * 40).toFixed(1)}% 0`;
+    /* deux rendus qui se fondent : vernis brillant (lueur + reflet de la pièce) / anti-reflet (voile mat) */
+    atSheen.style.opacity = Math.min(pl, AT.reflet).toFixed(3);
+    atHaze.style.opacity = Math.max(0, pl - AT.reflet).toFixed(3);
+    /* sous le vernis brillant, les noirs paraissent plus profonds (sauf rendu « pur ») */
+    atArtImg.style.filter = AT.it && AT.it.world.cfg.rendu === "pur" ? "" : `contrast(${(1 + 0.07 * Math.min(pl, AT.reflet)).toFixed(3)})`;
+    /* la lueur se place du côté d'où vient la lumière de la pièce */
+    const src = sc.source || [0.5, -0.3];
+    let lx = src[0] * W2 - cx, ly = src[1] * H2 - cy; const ld = Math.hypot(lx, ly) || 1; lx /= ld; ly /= ld;
+    atSheen.style.setProperty("--hx", `${(50 + lx * 32).toFixed(1)}%`);
+    atSheen.style.setProperty("--hy", `${(50 + ly * 38).toFixed(1)}%`);
+    atSheen.style.setProperty("--ha", `${(Math.atan2(-ly, -lx) * 180 / Math.PI + 90).toFixed(0)}deg`);
     const gap = Math.max(12, pxm * 0.06);
     /* pas la place sous l'œuvre (objets posés sur le meuble) : la cote de largeur passe au-dessus */
     const up = T + ah + gap + 34 > oy + maxB;
@@ -2398,10 +2408,18 @@
     ctx.filter = artFilter(sc, it.shop.src);
     ctx.drawImage(art.canvas, x, y, w, h);
     ctx.filter = "none";
-    /* léger reflet du plexiglas */
-    const g = ctx.createLinearGradient(x, y, x + w, y + h);
-    g.addColorStop(0.45, "rgba(255,255,255,0)"); g.addColorStop(0.6, "rgba(255,255,255,.07)"); g.addColorStop(0.75, "rgba(255,255,255,0)");
-    ctx.fillStyle = g; ctx.fillRect(x, y, w, h);
+    /* vernis du plexiglas brillant : grande lueur douce du côté de la lumière de la pièce */
+    {
+      const src = sc.source || [0.5, -0.3];
+      let lx = src[0] * iw - A.cx, ly = src[1] * ih - A.cy; const ld = Math.hypot(lx, ly) || 1; lx /= ld; ly /= ld;
+      const gx = x + w * (0.5 + lx * 0.32), gy = y + h * (0.5 + ly * 0.38), R = Math.max(w, h) * 0.7;
+      ctx.save(); ctx.beginPath(); ctx.rect(x, y, w, h); ctx.clip();
+      ctx.globalCompositeOperation = "screen";
+      const g = ctx.createRadialGradient(gx, gy, 0, gx, gy, R);
+      g.addColorStop(0, "rgba(255,255,255,.18)"); g.addColorStop(0.45, "rgba(255,255,255,.06)"); g.addColorStop(1, "rgba(255,255,255,0)");
+      ctx.fillStyle = g; ctx.fillRect(x, y, w, h);
+      ctx.restore();
+    }
     return { canvas: cv, ratio: cv.width / cv.height };
   }
   function disposeShop() {
