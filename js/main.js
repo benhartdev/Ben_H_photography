@@ -2032,6 +2032,9 @@
     else load();
   }
   const ART_CONTRASTE = 0.93;   /* contraste de l'œuvre accrochée (1 = tel quel) */
+  /* retouche de l'œuvre accrochée : un poil moins de contraste et la lumière de la pièce ;
+     un univers avec rendu: "pur" (Subrosa) garde son image intacte, tout son piqué et son impact */
+  const artFilter = (sc, it) => (it && it.world.cfg.rendu === "pur" ? "none" : `brightness(${sc.lumiere || 1}) contrast(${ART_CONTRASTE})`);
   /* ombre portée de l'œuvre (en pixels) : direction opposée à la source de lumière de la pièce */
   function artShadow(sc, cx, cy, W2, H2, pxm, pl) {
     const s = sc.source || [0.5, -0.3];
@@ -2112,7 +2115,7 @@
     const sh = artShadow(sc, cx, cy, W2, H2, pxm, pl);
     atArt.style.boxShadow = `${sh.x.toFixed(1)}px ${sh.y.toFixed(1)}px ${sh.blur.toFixed(1)}px rgba(0,0,0,${sh.a.toFixed(2)}), 0 ${(pxm * 0.002).toFixed(1)}px ${(pxm * 0.004).toFixed(1)}px rgba(0,0,0,.3)`;
     /* un poil moins de contraste sur l'œuvre : elle se fond mieux dans la lumière de la pièce */
-    atArt.style.filter = `brightness(${sc.lumiere || 1}) contrast(${ART_CONTRASTE})`;
+    atArt.style.filter = artFilter(sc, AT.it);
     AT.reflet = lerp(AT.reflet == null ? AT.tgtReflet || 0 : AT.reflet, AT.tgtReflet || 0, f(0.1));
     atSheen.style.opacity = Math.min(pl, AT.reflet).toFixed(3);   /* reflet du plexiglas (presque rien en anti-reflet) */
     atSheen.style.backgroundPosition = `${(50 + AT.artU.uLight.value.x * 40).toFixed(1)}% 0`;
@@ -2392,7 +2395,7 @@
     ctx.shadowColor = `rgba(0,0,0,${sh.a.toFixed(2)})`; ctx.shadowBlur = sh.blur * k; ctx.shadowOffsetX = sh.x * k; ctx.shadowOffsetY = sh.y * k;
     ctx.fillStyle = "#222"; ctx.fillRect(x, y, w, h);
     ctx.restore();
-    ctx.filter = `brightness(${sc.lumiere || 1}) contrast(${ART_CONTRASTE})`;
+    ctx.filter = artFilter(sc, it.shop.src);
     ctx.drawImage(art.canvas, x, y, w, h);
     ctx.filter = "none";
     /* léger reflet du plexiglas */
