@@ -268,11 +268,14 @@ const TIRAGES = {
   cache: true,
   formats: [
     { id: "petit", nom: "Petit", grandCote: 45, edition: 20, supports: { papier: 90 } },
-    { id: "moyen", nom: "Moyen", grandCote: 90, edition: 8, supports: { plexi: 690, papier: 290 } },
-    { id: "grand", nom: "Grand", grandCote: 150, edition: 2, supports: { plexi: 2900 } }
+    { id: "moyen", nom: "Moyen", grandCote: 90, edition: 8, supports: { plexi: 690, plexiAR: 790, papier: 290 } },
+    { id: "grand", nom: "Grand", grandCote: 150, edition: 2, supports: { plexi: 2900, plexiAR: 3200 } }
   ],
   supports: {
-    plexi: { nom: "Plexiglas", detail: "Tirage contrecollé sous plexiglas, dos aluminium. Profondeur et éclat." },
+    /* reflet : brillance du plexiglas dans l'Atelier (1 = brillant, 0 = aucun reflet) */
+    /* finition : petit texte sous le nom, sur le bouton */
+    plexi: { nom: "Plexi-Dark", finition: "Brillant", detail: "Plexi-Dark 5 mm, finition brillante : profondeur et éclat.", reflet: 1 },
+    plexiAR: { nom: "Plexi-Dark", finition: "Anti-reflet", detail: "Plexi-Dark 5 mm, finition anti-reflet : se regarde sans reflet, même face à une fenêtre.", reflet: 0.12 },
     papier: { nom: "Tirage d'art", detail: "Papier fine art mat, imprimé à fond perdu (sans marge)." }
   },
   mentions: "Signé et numéroté · certificat d'authenticité · livraison en France métropolitaine"

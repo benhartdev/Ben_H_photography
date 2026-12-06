@@ -17,7 +17,7 @@
        on recharge la page une fois. VERSION = le même numéro que les ?v= ci-dessous et que version.txt. -->
   <script>
     (function () {
-      var VERSION = 26;
+      var VERSION = 28;
       if (!window.fetch) return;
       fetch("version.txt?t=" + Date.now(), { cache: "no-store" }).then(function (r) { return r.ok ? r.text() : ""; }).then(function (t) {
         var n = parseInt(t, 10);
@@ -27,7 +27,7 @@
       }).catch(function () {});
     })();
   </script>
-  <link rel="stylesheet" href="css/style.css?v=26">
+  <link rel="stylesheet" href="css/style.css?v=28">
 </head>
 <body class="is-loading">
 
@@ -232,8 +232,8 @@
   <!-- Bibliothèque 3D (Three.js) -->
   <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
   <!-- La liste de tes photos -->
-  <script src="js/photos.js?v=26"></script>
+  <script src="js/photos.js?v=28"></script>
   <!-- L'expérience -->
-  <script src="js/main.js?v=26"></script>
+  <script src="js/main.js?v=28"></script>
 </body>
 </html>

@@ -1843,7 +1843,7 @@
   const SCENES = [{ nom: "Galerie" }].concat(typeof INTERIEURS !== "undefined" ? INTERIEURS : []);
   const atRoom = $("#atRoom"), atBg = $("#atBg"), atBlur = $("#atBlur"), atArt = $("#atArt"), atArtImg = $("#atArtImg"), atSheen = $("#atSheen");
   const tmpV = new THREE.Vector3();
-  const fmtPrice = (n) => new Intl.NumberFormat("fr-FR").format(Math.round(n)) + " €";
+  const fmtPrice = (n) => new Intl.NumberFormat("fr-FR").format(Math.round(n)) + " €";   /* espace insécable : « 790 € » ne se coupe jamais */
   /* les tirages proposés pour une photo (formats, supports, prix, exemplaires restants) */
   function offerFor(it) {
     if (!TIR || !it || it.tirage === false || it.world.cfg.tirages === false) return null;
@@ -2056,38 +2056,47 @@
     let k = Math.min(visW / iw, visH / ih) * 1.03;
     /* petit écran : on s'approche du mur (environ 4 m de large visibles) pour que l'œuvre soit bien lisible */
     if (narrow || low) k = Math.max(k, Math.max(visW / iw, visH / ih), (visW * sc.largeur) / (4 * iw));
+    /* le cadrage de la pièce est calculé sur le PLUS GRAND format proposé : il ne change pas quand on
+       choisit une autre taille (sinon la pièce se recadre pendant l'animation et « vibre ») ; seule l'œuvre change */
+    const big = AT.offer ? bigFmt(AT.offer) : null;
+    const FW = big ? big.dims[0] / 100 : AT.cur.w, FH = big ? big.dims[1] / 100 : AT.cur.h;
     /* une grande œuvre doit toujours tenir entière à l'écran : sinon on « recule » (la pièce rapetisse) */
-    k = Math.min(k, ((visH - top0 - bot0) * sc.largeur) / (AT.cur.h * iw), ((visW - 2 * side0 - dimR) * sc.largeur) / (AT.cur.w * iw));
+    k = Math.min(k, ((visH - top0 - bot0) * sc.largeur) / (FH * iw), ((visW - 2 * side0 - dimR) * sc.largeur) / (FW * iw));
     /* …et le meuble sous l'œuvre (canapé, console) reste toujours visible en entier */
-    k = Math.min(k, (visH - top0) / ((AT.cur.h * iw) / sc.largeur + (1 - (sc.basMax || 1)) * ih));
+    k = Math.min(k, (visH - top0) / ((FH * iw) / sc.largeur + (1 - (sc.basMax || 1)) * ih));
     const W2 = iw * k, H2 = ih * k, pxm = W2 / sc.largeur;
-    const aw = AT.cur.w * pxm, ah = AT.cur.h * pxm;
-    let cx = sc.x * W2;
+    const maxB = (sc.basMax || 1) * H2;
+    /* place d'une œuvre de wm × hm mètres sur le mur (en pixels de la pièce affichée) */
+    const artAt = (wm, hm, lift) => {
+      const aw = wm * pxm, ah = hm * pxm;
+      let cx = sc.x * W2, cy = sc.y * H2 - lift * pxm;
+      if (cy + ah / 2 > maxB) cy = maxB - ah / 2;
+      /* objets à ne pas recouvrir (sculpture, lampe…) : l'œuvre glisse sur le côté, juste ce qu'il faut */
+      if (sc.eviter) {
+        const pad = 0.06 * pxm;   /* 6 cm d'air entre l'œuvre et l'objet */
+        for (let n = 0; n < 2; n++) for (const z of sc.eviter) {
+          const x0 = z[0] * W2 - pad, y0 = z[1] * H2 - pad, x1 = z[2] * W2 + pad, y1 = z[3] * H2 + pad;
+          if (cx + aw / 2 <= x0 || cx - aw / 2 >= x1 || cy + ah / 2 <= y0 || cy - ah / 2 >= y1) continue;
+          const toR = x1 + aw / 2, toL = x0 - aw / 2;   /* positions possibles à droite / à gauche de l'objet */
+          const okR = toR + aw / 2 <= W2, okL = toL - aw / 2 >= 0;
+          if (okR && (!okL || toR - cx <= cx - toL)) cx = toR; else if (okL) cx = toL;
+        }
+      }
+      return { aw, ah, cx, cy };
+    };
     /* réglage de hauteur propre à un format (en mètres réels, vers le haut), avec transition douce */
     const fid = AT.offer && AT.offer[AT.fi] ? AT.offer[AT.fi].id : "";
     AT.lift = lerp(AT.lift || 0, (sc.monter && sc.monter[fid]) || 0, f(0.1));
-    let cy = sc.y * H2 - AT.lift * pxm;
-    const maxB = (sc.basMax || 1) * H2;
-    if (cy + ah / 2 > maxB) cy = maxB - ah / 2;
-    /* objets à ne pas recouvrir (sculpture, lampe…) : l'œuvre glisse sur le côté, juste ce qu'il faut */
-    if (sc.eviter) {
-      const pad = 0.06 * pxm;   /* 6 cm d'air entre l'œuvre et l'objet */
-      for (let n = 0; n < 2; n++) for (const z of sc.eviter) {
-        const x0 = z[0] * W2 - pad, y0 = z[1] * H2 - pad, x1 = z[2] * W2 + pad, y1 = z[3] * H2 + pad;
-        if (cx + aw / 2 <= x0 || cx - aw / 2 >= x1 || cy + ah / 2 <= y0 || cy - ah / 2 >= y1) continue;
-        const toR = x1 + aw / 2, toL = x0 - aw / 2;   /* positions possibles à droite / à gauche de l'objet */
-        const okR = toR + aw / 2 <= W2, okL = toL - aw / 2 >= 0;
-        if (okR && (!okL || toR - cx <= cx - toL)) cx = toR; else if (okL) cx = toL;
-      }
-    }
+    const { aw, ah, cx, cy } = artAt(AT.cur.w, AT.cur.h, AT.lift);
+    const F = artAt(FW, FH, (big && sc.monter && sc.monter[big.id]) || 0);   /* le plus grand format : sert au cadrage */
     /* centrée dans la zone libre ; si elle déborde un peu, on garde l'œuvre en vue */
     const place = (span, size, c) => (size <= span ? (span - size) / 2 : Math.min(0, Math.max(span - size, span / 2 - c)));
-    let tx = place(visW, W2, cx), ty = place(visH, H2, sc.vue == null ? cy : sc.vue * H2);
+    let tx = place(visW, W2, F.cx), ty = place(visH, H2, sc.vue == null ? F.cy : sc.vue * H2);
     /* l'œuvre dépasse du haut de la photo : la pièce reste posée en bas de l'écran, le mur se prolonge au-dessus */
-    if (cy - ah / 2 < 0 && H2 < visH) ty = visH - H2;
-    /* l'œuvre et ses cotes restent dans l'écran (sous le menu, à côté du panneau) */
-    tx = clamp(tx, side0 - (cx - aw / 2), Math.max(side0 - (cx - aw / 2), visW - side0 - dimR - (cx + aw / 2)));
-    ty = clamp(ty, top0 - (cy - ah / 2), Math.max(top0 - (cy - ah / 2), visH - bot0 - (cy + ah / 2)));
+    if (F.cy - F.ah / 2 < 0 && H2 < visH) ty = visH - H2;
+    /* l'œuvre (même au plus grand format) et ses cotes restent dans l'écran (sous le menu, à côté du panneau) */
+    tx = clamp(tx, side0 - (F.cx - F.aw / 2), Math.max(side0 - (F.cx - F.aw / 2), visW - side0 - dimR - (F.cx + F.aw / 2)));
+    ty = clamp(ty, top0 - (F.cy - F.ah / 2), Math.max(top0 - (F.cy - F.ah / 2), visH - bot0 - (F.cy + F.ah / 2)));
     if (!AT.ro.ok) { AT.ro.x = tx; AT.ro.y = ty; AT.ro.ok = true; }
     AT.ro.x = lerp(AT.ro.x, tx, f(0.08)); AT.ro.y = lerp(AT.ro.y, ty, f(0.08));
     /* positions arrondies au pixel : image nette et parfaitement immobile */
@@ -2104,7 +2113,8 @@
     atArt.style.boxShadow = `${sh.x.toFixed(1)}px ${sh.y.toFixed(1)}px ${sh.blur.toFixed(1)}px rgba(0,0,0,${sh.a.toFixed(2)}), 0 ${(pxm * 0.002).toFixed(1)}px ${(pxm * 0.004).toFixed(1)}px rgba(0,0,0,.3)`;
     /* un poil moins de contraste sur l'œuvre : elle se fond mieux dans la lumière de la pièce */
     atArt.style.filter = `brightness(${sc.lumiere || 1}) contrast(${ART_CONTRASTE})`;
-    atSheen.style.opacity = pl.toFixed(3);
+    AT.reflet = lerp(AT.reflet == null ? AT.tgtReflet || 0 : AT.reflet, AT.tgtReflet || 0, f(0.1));
+    atSheen.style.opacity = Math.min(pl, AT.reflet).toFixed(3);   /* reflet du plexiglas (presque rien en anti-reflet) */
     atSheen.style.backgroundPosition = `${(50 + AT.artU.uLight.value.x * 40).toFixed(1)}% 0`;
     const gap = Math.max(12, pxm * 0.06);
     /* pas la place sous l'œuvre (objets posés sur le meuble) : la cote de largeur passe au-dessus */
@@ -2132,7 +2142,8 @@
     Object.keys(fmt.supports).forEach((k) => {
       const b = document.createElement("button");
       b.className = k === AT.si ? "is-active" : "";
-      b.innerHTML = `<b>${(TIR.supports[k] && TIR.supports[k].nom) || k}</b><small>${fmtPrice(fmt.supports[k])}</small>`;
+      const su = TIR.supports[k] || {};
+      b.innerHTML = `<b>${su.nom || k}</b><small>${su.finition ? su.finition + " · " : ""}${fmtPrice(fmt.supports[k])}</small>`;
       b.dataset.cursor = "Choisir";
       b.addEventListener("click", () => { AT.si = k; renderAtelier(); });
       atSupports.appendChild(b);
@@ -2149,8 +2160,11 @@
     $("#atProvisoire").hidden = !TIR.provisoire;
     $("#atNote").textContent = TIR.mentions || "";
     AT.tgt.w = fmt.dims[0] / 100; AT.tgt.h = fmt.dims[1] / 100;
-    const plexi = AT.si === "plexi";
+    /* plexiglas (brillant ou anti-reflet) : épaisseur et ombre ; la brillance dépend de la finition */
+    const sup = TIR.supports[AT.si] || {};
+    const plexi = AT.si.startsWith("plexi");
     AT.tgtPlexi = plexi ? 1 : 0;
+    AT.tgtReflet = plexi ? (sup.reflet == null ? 1 : sup.reflet) : 0;
     AT.tgtThick = plexi ? 0.03 : 0.008;
     AT.tgtMarg.set(0, 0);   /* plexiglas comme tirage d'art : image à fond perdu, sans marge blanche */
     $("#dimW b").textContent = `${fmt.dims[0]} cm`;
@@ -2463,8 +2477,10 @@
   $("#atClose").addEventListener("click", () => closeAtelier());
   $("#atBack").addEventListener("click", () => $("#atConfirm").classList.remove("is-on"));
   /* « Acquérir » : récapitulatif + réservation par e-mail (en attendant le paiement en ligne) */
+  /* nom complet du support, avec sa finition (récapitulatif, e-mail) */
+  const supName = (k) => { const su = TIR.supports[k] || {}; return (su.nom || k) + (su.finition ? " " + su.finition.toLowerCase() : ""); };
   $("#atBuy").addEventListener("click", () => {
-    const it = AT.it, fmt = AT.offer[AT.fi], sup = (TIR.supports[AT.si] && TIR.supports[AT.si].nom) || AT.si;
+    const it = AT.it, fmt = AT.offer[AT.fi], sup = supName(AT.si);
     const ed = fmt.unique ? "Pièce unique" : `N° ${pad(fmt.vendus + 1)} / ${pad(fmt.edition)}`;
     $("#atRecap").innerHTML = `${it.titre || ""} — ${fmt.nom}, ${fmt.dims[0]} × ${fmt.dims[1]} cm<br>${sup} · ${fmtPrice(AT.price)}<small>${W.nom} · ${ed}</small>`;
     const body = [
