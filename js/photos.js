@@ -166,6 +166,25 @@ const CHAPITRES_OBJETS = [
     photos: [
       { f: "compo-tableau-cat.jpg", tirage: false, titre: "La constellation", w: 2560, h: 1606 }
     ]
+  },
+  {
+    titre: "Ferite",
+    sousTitre: "Les fils et la blessure",
+    photos: [
+      { f: "Ferite_4.jpg", tirage: false, titre: "Ferite IV", w: 2000, h: 2000 },
+      { f: "Ferite_4_zoom_1.jpg", titre: "Ferite IV — la faille", w: 2000, h: 1125 },
+      { f: "Ferite_4_zoom_2.jpg", titre: "Ferite IV — le filet", w: 2000, h: 1125 },
+      { f: "Ferite_4_zoom_3.jpg", titre: "Ferite IV — la suture", w: 2000, h: 1129 }
+    ]
+  },
+  {
+    titre: "Le vase",
+    sousTitre: "Bleu profond, veines d'or",
+    photos: [
+      { f: "BENH4721-Modifier.jpg", tirage: false, titre: "Le vase bleu", w: 2000, h: 2000 },
+      { f: "BENH4722-Modifier.jpg", titre: "Feuille d'or", w: 1500, h: 2000 },
+      { f: "BENH4733-Modifier.jpg", titre: "Courbe", w: 1500, h: 2000 }
+    ]
   }
 ];
 /* Doublons laissés de côté : BENH1403-Edit-tif.jpg (version TIFF de BENH1403-Edit.jpg),
@@ -196,7 +215,8 @@ const CHAPITRES_VOYAGES = [
       { f: "BENH2768.jpg", titre: "Le voile rouge", w: 1270, h: 953 },
       { f: "BENH2902.jpg", titre: "Dans la foule", w: 2560, h: 1707 },
       { f: "BENH9963-Modifier.jpg", titre: "Le regard", w: 2560, h: 1707 },
-      { f: "BENH1488-Modifier-2.jpg", titre: "Le gardien", w: 1707, h: 2560 }
+      { f: "BENH1488-Modifier-2.jpg", titre: "Le gardien", w: 1707, h: 2560 },
+      { f: "Portrait_Manu_300dpi_40_53_3.jpg", titre: "Manu", w: 1499, h: 2000 }
     ]
   },
   {
@@ -215,7 +235,9 @@ const CHAPITRES_VOYAGES = [
       { f: "BENH1200.jpg", titre: "Les décombres", w: 2560, h: 1707 },
       { f: "IMG_6013.jpg", titre: "Dans les bras", w: 2278, h: 1708 },
       { f: "IMG_6018-Modifier.jpg", son: "eau", titre: "Le bain", w: 2560, h: 1707 },
-      { f: "Portrait-enfant-boeuf_300dpi_54_30.jpg", titre: "L'enfant et le buffle", annee: 2009, w: 2560, h: 1422 }
+      { f: "Portrait-enfant-boeuf_300dpi_54_30.jpg", titre: "L'enfant et le buffle", annee: 2009, w: 2560, h: 1422 },
+      { f: "My soul.jpg", titre: "My soul", w: 1200, h: 900 },
+      { f: "Troller.jpg", titre: "Troller", w: 1200, h: 1800 }
     ]
   },
   {
@@ -231,7 +253,9 @@ const CHAPITRES_VOYAGES = [
       { f: "BENH8830-Modifier.jpg", titre: "Le cordonnier", w: 1952, h: 1300 },
       { f: "DSC_0025-2.jpg", titre: "Uniformes", w: 2560, h: 1700 },
       { f: "BENH1180-2.jpg", titre: "La sieste", annee: 2016, w: 2560, h: 1707 },
-      { f: "Portrait-bangkok-moi_300dpi_40_22_5-Modifier.jpg", titre: "Bangkok", lieu: "Thaïlande", w: 2560, h: 1440 }
+      { f: "Portrait-bangkok-moi_300dpi_40_22_5-Modifier.jpg", titre: "Bangkok", lieu: "Thaïlande", w: 2560, h: 1440 },
+      { f: "BENH1935.jpg", titre: "Les bracelets", w: 2000, h: 1125 },
+      { f: "0H7A9301-Modifier-2.jpg", titre: "Le veilleur", w: 1643, h: 2000 }
     ]
   },
   {
