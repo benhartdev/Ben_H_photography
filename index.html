@@ -17,17 +17,22 @@
        on recharge la page une fois. VERSION = le même numéro que les ?v= ci-dessous et que version.txt. -->
   <script>
     (function () {
-      var VERSION = 35;
+      var VERSION = 37;
       if (!window.fetch) return;
       fetch("version.txt?t=" + Date.now(), { cache: "no-store" }).then(function (r) { return r.ok ? r.text() : ""; }).then(function (t) {
         var n = parseInt(t, 10);
         if (!(n > VERSION)) return;
-        try { if (sessionStorage.getItem("majVersion") === String(n)) return; sessionStorage.setItem("majVersion", String(n)); } catch (e) {}
+        /* une seule tentative par 30 s (évite toute boucle), mais on réessaie plus tard si l'ancienne page revient */
+        try {
+          var last = JSON.parse(sessionStorage.getItem("majVersion") || "{}");
+          if (last.v === n && Date.now() - last.t < 30000) return;
+          sessionStorage.setItem("majVersion", JSON.stringify({ v: n, t: Date.now() }));
+        } catch (e) {}
         var u = new URL(location.href); u.searchParams.set("v", n); location.replace(u.href);
       }).catch(function () {});
     })();
   </script>
-  <link rel="stylesheet" href="css/style.css?v=35">
+  <link rel="stylesheet" href="css/style.css?v=37">
 </head>
 <body class="is-loading">
 
@@ -232,8 +237,8 @@
   <!-- Bibliothèque 3D (Three.js) -->
   <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
   <!-- La liste de tes photos -->
-  <script src="js/photos.js?v=35"></script>
+  <script src="js/photos.js?v=37"></script>
   <!-- L'expérience -->
-  <script src="js/main.js?v=35"></script>
+  <script src="js/main.js?v=37"></script>
 </body>
 </html>

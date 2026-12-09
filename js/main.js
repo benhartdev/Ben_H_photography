@@ -264,6 +264,8 @@
         const it = {
           ...p, chapter: c, world: w, index: w.items.length, z,
           son: p.son !== undefined ? p.son : ch.son !== undefined ? ch.son : cfg.son || null,
+          /* cadre noir présent dans le fichier (js/photos.js) : retiré du tirage dans l'Atelier */
+          cadre: p.cadre ? { l: p.cadre[0], t: p.cadre[1], r: p.cadre[2], b: p.cadre[3] } : null,
           side: w.items.length % 2 ? 1 : -1,
           ratio: p.w && p.h ? p.w / p.h : 1.5,
           url: (cfg.dossier || "photos/") + encodeURIComponent(p.f),
@@ -604,33 +606,6 @@
     img.src = "";
     return { canvas: cv, ratio: nw / nh };
   }
-  /* Cadre noir autour de la photo (bandes d'un noir pur sur au moins 3 côtés, comme un passe-partout) :
-     renvoie les marges en fractions { l, t, r, b }, ou null. Un fond noir sur un seul côté n'est pas un cadre. */
-  function blackFrame(src) {
-    /* analyse sur une miniature (256 px) : léger et suffisant pour repérer un cadre */
-    const k = Math.min(1, 256 / Math.max(src.width, src.height));
-    const w = Math.max(8, Math.round(src.width * k)), h = Math.max(8, Math.round(src.height * k));
-    const cv = document.createElement("canvas"); cv.width = w; cv.height = h;
-    let d;
-    try { const cx = cv.getContext("2d"); cx.drawImage(src, 0, 0, w, h); d = cx.getImageData(0, 0, w, h).data; } catch (e) { return null; }
-    const dark = (x, y) => { const i = (y * w + x) * 4; return d[i] < 7 && d[i + 1] < 7 && d[i + 2] < 7; };
-    const lineDark = (horiz, k) => {
-      const n = horiz ? w : h; let ok = 0;
-      for (let j = 0; j < n; j += 2) if (horiz ? dark(j, k) : dark(k, j)) ok++;
-      return ok >= (n / 2) * 0.985;
-    };
-    const band = (horiz, from, step, max) => { let k = from, c = 0; while (c < max && lineDark(horiz, k)) { k += step; c++; } return c; };
-    const t = band(true, 0, 1, h * 0.25), b = band(true, h - 1, -1, h * 0.25);
-    const l = band(false, 0, 1, w * 0.25), r = band(false, w - 1, -1, w * 0.25);
-    const sides = [t, b, l, r].filter((s, i) => s >= Math.max(2, (i < 2 ? h : w) * 0.012)).length;
-    if (sides < 3) return null;
-    /* un cadre a la même épaisseur des deux côtés : on ne retire que la bande la plus fine,
-       pour ne jamais rogner un fond noir qui fait partie de la composition */
-    const pair = (x, y) => (x && y ? Math.min(x, y) : x);
-    const L = pair(l, r), R = pair(r, l), T = pair(t, b), B = pair(b, t);
-    const m = 1;   /* un pixel de plus : pas de liseré sombre */
-    return { l: L ? (L + m) / w : 0, t: T ? (T + m) / h : 0, r: R ? (R + m) / w : 0, b: B ? (B + m) / h : 0 };
-  }
   function makeTex(cv) {
     const t = new THREE.CanvasTexture(cv);
     t.minFilter = THREE.LinearMipmapLinearFilter;
@@ -669,7 +644,6 @@
     active++;
     try {
       const r = it.shop ? await composeShop(it) : await decodeScaled(it.url, LOW_TEX);
-      if (!it.shop) it.cadre = blackFrame(r.canvas);   /* cadre noir dans le fichier : retiré pour le tirage */
       it.lowTex = makeTex(r.canvas);
       if (!it.hiTex) it.u.uTex.value = it.lowTex;
       const th = document.createElement("canvas");
@@ -1937,11 +1911,9 @@
       void main(){
         vec2 uv = vUv;
         vec2 iuv = (uv - uMarg) / (1.0 - 2.0 * uMarg);
-        float inImg = step(0.0, iuv.x) * step(iuv.x, 1.0) * step(0.0, iuv.y) * step(iuv.y, 1.0);
-        vec3 paper = vec3(0.90, 0.89, 0.86);
         /* uCrop = cadre noir à ignorer (gauche, haut, droite, bas) */
         vec2 cuv = vec2(uCrop.x + clamp(iuv.x, 0.0, 1.0) * (1.0 - uCrop.x - uCrop.z), uCrop.w + clamp(iuv.y, 0.0, 1.0) * (1.0 - uCrop.y - uCrop.w));
-        vec3 col = mix(paper, texture2D(uTex, cuv).rgb, inImg);
+        vec3 col = texture2D(uTex, cuv).rgb;   /* plus de marge « papier » : pas de liseré clair au bord */
         /* galerie : seulement la photo, sur le noir, qui arrive en fondu */
         col *= smoothstep(0.0, 1.0, uFade);
         float a = 1.0;
@@ -2241,7 +2213,7 @@
     const ppm = (P(ax + w / 2, cy, z)[0] - P(ax - w / 2, cy, z)[0]) / w;
     const g = AT.gal ? 22 / Math.max(ppm, 1) : 0.12;
     const l = P(ax - w / 2, cy - h / 2 - g, z), r = P(ax + w / 2, cy - h / 2 - g, z);
-    const dW = $("#dimW"); dW.style.transform = `translate3d(${l[0].toFixed(1)}px, ${l[1].toFixed(1)}px, 0)`; dW.style.width = `${(r[0] - l[0]).toFixed(1)}px`;
+    const dW = $("#dimW"); dW.classList.remove("is-up"); dW.style.transform = `translate3d(${l[0].toFixed(1)}px, ${l[1].toFixed(1)}px, 0)`; dW.style.width = `${(r[0] - l[0]).toFixed(1)}px`;
     const t = P(ax + w / 2 + g, cy + h / 2, z), b = P(ax + w / 2 + g, cy - h / 2, z);
     const dH = $("#dimH"); dH.style.transform = `translate3d(${t[0].toFixed(1)}px, ${t[1].toFixed(1)}px, 0)`; dH.style.height = `${(b[1] - t[1]).toFixed(1)}px`;
   }

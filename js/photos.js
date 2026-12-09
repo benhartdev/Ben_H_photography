@@ -128,8 +128,8 @@ const CHAPITRES_OBJETS = [
     photos: [
       { f: "37.jpg", tirage: false, titre: "Iris", w: 2560, h: 1440 },
       { f: "38.jpg", titre: "Regard", w: 2560, h: 1440 },
-      { f: "42.jpg", titre: "Fêlure", w: 2560, h: 1510 },
-      { f: "43.jpg", titre: "Lisière", w: 2560, h: 1502 }
+      { f: "42.jpg", cadre: [0.0312, 0.053, 0.0312, 0.053], titre: "Fêlure", w: 2560, h: 1510 },
+      { f: "43.jpg", cadre: [0.2148, 0.0467, 0.2148, 0.0467], titre: "Lisière", w: 2560, h: 1502 }
     ]
   },
   {
@@ -137,8 +137,8 @@ const CHAPITRES_OBJETS = [
     sousTitre: "Matières profondes",
     photos: [
       { f: "BENH1397-Edit-Edit.jpg", tirage: false, titre: "Lune bleue", w: 2560, h: 2560 },
-      { f: "BENH1403-Edit.jpg", titre: "Sédiments", w: 2560, h: 1517 },
-      { f: "BENH1405-Edit.jpg", titre: "Glacier", w: 2560, h: 1552 }
+      { f: "BENH1403-Edit.jpg", cadre: [0.0352, 0.0592, 0.0352, 0.0592], titre: "Sédiments", w: 2560, h: 1517 },
+      { f: "BENH1405-Edit.jpg", cadre: [0.0508, 0.0839, 0.0508, 0.0839], titre: "Glacier", w: 2560, h: 1552 }
     ]
   },
   {
@@ -148,7 +148,7 @@ const CHAPITRES_OBJETS = [
       { f: "BENH1868-Edit-Edit.jpg", tirage: false, titre: "Envolée", w: 2560, h: 2560 },
       { f: "BENH1877-Edit-Edit - Copie-tif.jpg", titre: "Tourbillon", w: 2560, h: 2560 },
       { f: "BENH1898-Edit - Copie-tif.jpg", titre: "Nid", w: 2560, h: 1707 },
-      { f: "BENH1901-Edit.jpg", titre: "Duvet", w: 2560, h: 1499 }
+      { f: "BENH1901-Edit.jpg", cadre: [0.0273, 0.0467, 0.0273, 0.0467], titre: "Duvet", w: 2560, h: 1499 }
     ]
   },
   {
@@ -157,7 +157,7 @@ const CHAPITRES_OBJETS = [
     photos: [
       { f: "BENH1945-Edit.jpg", tirage: false, titre: "Médaillon", w: 2560, h: 2560 },
       { f: "BENH1972-Edit ok - Copie-tif.jpg", titre: "Broderie", w: 1920, h: 2560 },
-      { f: "BENH1973-Edit.jpg", titre: "Fil d'or", w: 2560, h: 1509 }
+      { f: "BENH1973-Edit.jpg", cadre: [0.0312, 0.053, 0.0312, 0.053], titre: "Fil d'or", w: 2560, h: 1509 }
     ]
   },
   {
@@ -185,7 +185,7 @@ const CHAPITRES_VOYAGES = [
       { f: "BENH0208-Modifier-Modifier.jpg", titre: "Le turban", w: 2560, h: 1707 },
       { f: "BENH0101.jpg", titre: "Le sage", w: 2560, h: 1138 },
       { f: "BENH0102-Edit.jpg", titre: "Barbe blanche", w: 1920, h: 2560 },
-      { f: "BENH2096.jpg", titre: "Le sadhu", w: 2560, h: 1440 },
+      { f: "BENH2096.jpg", cadre: [0.2539, 0.0486, 0.2539, 0.0486], titre: "Le sadhu", w: 2560, h: 1440 },
       { f: "BENH1486-Modifier.jpg", titre: "Le bonnet", w: 2560, h: 1440 },
       { f: "BENH1150-Modifier-2.jpg", titre: "La grand-mère", w: 2560, h: 1707 },
       { f: "BENH1153-Modifier.jpg", titre: "Les lunettes", w: 2560, h: 1707 },
@@ -262,6 +262,7 @@ const CHAPITRES_VOYAGES = [
        vendus: { petit: 3, moyen: 1 }            → exemplaires déjà vendus
        unique: { grandCote: 150, prix: 3500 }    → pièce unique (un seul tirage, grand plexiglas)
        tirage: false                             → pas en vente
+       cadre: [g, h, d, b]                       → cadre noir dans le fichier (fractions), retiré du tirage
    ========================================================= */
 const TIRAGES = {
   provisoire: true,   /* true = affiche « prix indicatifs » dans l'Atelier */
