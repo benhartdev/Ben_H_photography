@@ -497,6 +497,9 @@ body.is-atelier .hud-top { z-index: 15; }
 .atelier__room.is-swap .atelier__bg, .atelier__room.is-swap .atelier__art, .atelier__room.is-swap .atelier__blur { opacity: 0; }
 .atelier__art { box-sizing: border-box; background: #f3f1ec; transition: opacity .45s var(--ease); overflow: hidden; }
 .atelier__art.is-loading { opacity: 0; }
+/* plexi anti-reflet : un voile mat très très léger, rien d'autre */
+.atelier__haze { position: absolute; inset: 0; pointer-events: none; background: rgba(255, 255, 255, .035); opacity: 0; transition: opacity .6s var(--ease); }
+.atelier__art.is-mat .atelier__haze { opacity: 1; }
 /* arrivée dans l'Atelier après la plongée : la pièce surgit en décélérant (comme l'arrivée dans un univers) */
 body.is-atdive .focus { opacity: 0 !important; pointer-events: none !important; transition: opacity .3s var(--ease); transition-delay: 0s; }
 .atelier.is-arrive, .atelier.is-arrive .atelier__room { transition: none; }
@@ -512,17 +515,6 @@ body.is-atdive .focus { opacity: 0 !important; pointer-events: none !important; 
 @keyframes atPanel { from { transform: translateX(80px); opacity: 0; } to { transform: none; opacity: 1; } }
 @keyframes atDims { from { opacity: 0; } to { opacity: 1; } }
 .atelier__art img { display: block; width: 100%; height: 100%; }
-/* plexiglas brillant : vernis glossy = grande lueur douce du côté de la lumière de la pièce (--hx, --hy),
-   voile qui s'éteint en biais, et reflet flou de la pièce elle-même (inversé, comme dans un vrai verre) */
-.atelier__sheen { position: absolute; inset: 0; pointer-events: none; mix-blend-mode: screen; overflow: hidden;
-  background:
-    radial-gradient(ellipse 34% 26% at var(--hx, 30%) var(--hy, 15%), rgba(255, 255, 255, .3), rgba(255, 255, 255, 0) 100%),
-    radial-gradient(ellipse 85% 70% at var(--hx, 30%) var(--hy, 15%), rgba(255, 255, 255, .3), rgba(255, 255, 255, .11) 42%, rgba(255, 255, 255, 0) 76%),
-    linear-gradient(var(--ha, 160deg), rgba(255, 255, 255, .08), rgba(255, 255, 255, 0) 45%, rgba(255, 255, 255, 0) 82%, rgba(255, 255, 255, .03)); }
-.atelier__mirror { position: absolute; inset: -12%; background: center / cover no-repeat; transform: scaleX(-1);
-  filter: blur(5px) brightness(.95); opacity: .26; }
-/* anti-reflet : un voile mat presque invisible */
-.atelier__haze { position: absolute; inset: 0; pointer-events: none; background: rgba(255, 255, 255, .035); opacity: 0; }
 .atelier__scenes { display: flex; gap: 30px 10px; flex-wrap: wrap; }   /* 30 px entre les lignes : place pour les noms */
 .atelier__scenes button { position: relative; width: 84px; height: 58px; border-radius: 4px; border: 1px solid var(--faint);
   background: #1a1a1c center / cover no-repeat; transition: border-color .4s, box-shadow .5s, transform .5s var(--ease-out); }

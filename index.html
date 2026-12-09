@@ -17,7 +17,7 @@
        on recharge la page une fois. VERSION = le même numéro que les ?v= ci-dessous et que version.txt. -->
   <script>
     (function () {
-      var VERSION = 31;
+      var VERSION = 35;
       if (!window.fetch) return;
       fetch("version.txt?t=" + Date.now(), { cache: "no-store" }).then(function (r) { return r.ok ? r.text() : ""; }).then(function (t) {
         var n = parseInt(t, 10);
@@ -27,7 +27,7 @@
       }).catch(function () {});
     })();
   </script>
-  <link rel="stylesheet" href="css/style.css?v=31">
+  <link rel="stylesheet" href="css/style.css?v=35">
 </head>
 <body class="is-loading">
 
@@ -132,7 +132,7 @@
     <div class="atelier__room" id="atRoom" aria-hidden="true">
       <img class="atelier__blur" id="atBlur" alt="">
       <img class="atelier__bg" id="atBg" alt="">
-      <div class="atelier__art" id="atArt"><img id="atArtImg" alt=""><i class="atelier__haze" id="atHaze"></i><i class="atelier__sheen" id="atSheen"><i class="atelier__mirror" id="atMirror"></i></i></div>
+      <div class="atelier__art" id="atArt"><img id="atArtImg" alt=""><i class="atelier__haze" id="atHaze"></i></div>
     </div>
     <div class="atelier__dims" aria-hidden="true">
       <span class="dim dim--w" id="dimW"><i></i><b></b></span>
@@ -232,8 +232,8 @@
   <!-- Bibliothèque 3D (Three.js) -->
   <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
   <!-- La liste de tes photos -->
-  <script src="js/photos.js?v=31"></script>
+  <script src="js/photos.js?v=35"></script>
   <!-- L'expérience -->
-  <script src="js/main.js?v=31"></script>
+  <script src="js/main.js?v=35"></script>
 </body>
 </html>

@@ -334,7 +334,7 @@ const INTERIEURS = [
 const UNIVERS = [
   { nom: "Paysages urbains", accroche: "Photographies", sousTitre: "Une traversée en noir et blanc", style: "couloir", dossier: DOSSIER_PHOTOS, chapitres: CHAPITRES, titresImages: "titres/perspectives/", musique: "son/perspectives-25min.mp3" },
   { nom: "Subrosa Studio", accroche: "Mise en valeur d'objets d'art", sousTitre: "La matière sous la lumière", style: "ecrin", dossier: "photos-web/objets/", chapitres: CHAPITRES_OBJETS, rendu: "pur", musique: "son/subrosa-studio.mp3" },
-  { nom: "Voyages", accroche: "Portraits du monde", sousTitre: "Visages et chemins d'ailleurs", style: "voyage", dossier: "photos-web/voyages/", chapitres: CHAPITRES_VOYAGES, musique: ["son/voyages-1.mp3", "son/voyages-2.mp3"] }
+  { nom: "Voyages", accroche: "Portraits du monde", sousTitre: "Visages et chemins d'ailleurs", style: "voyage", dossier: "photos-web/voyages/", chapitres: CHAPITRES_VOYAGES, rendu: "pur", musique: ["son/voyages-1.mp3", "son/voyages-2.mp3"] }
 ];
 
 /* Doublons laissés de côté (même image que d'autres fichiers) :

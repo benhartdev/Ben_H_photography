@@ -604,6 +604,33 @@
     img.src = "";
     return { canvas: cv, ratio: nw / nh };
   }
+  /* Cadre noir autour de la photo (bandes d'un noir pur sur au moins 3 côtés, comme un passe-partout) :
+     renvoie les marges en fractions { l, t, r, b }, ou null. Un fond noir sur un seul côté n'est pas un cadre. */
+  function blackFrame(src) {
+    /* analyse sur une miniature (256 px) : léger et suffisant pour repérer un cadre */
+    const k = Math.min(1, 256 / Math.max(src.width, src.height));
+    const w = Math.max(8, Math.round(src.width * k)), h = Math.max(8, Math.round(src.height * k));
+    const cv = document.createElement("canvas"); cv.width = w; cv.height = h;
+    let d;
+    try { const cx = cv.getContext("2d"); cx.drawImage(src, 0, 0, w, h); d = cx.getImageData(0, 0, w, h).data; } catch (e) { return null; }
+    const dark = (x, y) => { const i = (y * w + x) * 4; return d[i] < 7 && d[i + 1] < 7 && d[i + 2] < 7; };
+    const lineDark = (horiz, k) => {
+      const n = horiz ? w : h; let ok = 0;
+      for (let j = 0; j < n; j += 2) if (horiz ? dark(j, k) : dark(k, j)) ok++;
+      return ok >= (n / 2) * 0.985;
+    };
+    const band = (horiz, from, step, max) => { let k = from, c = 0; while (c < max && lineDark(horiz, k)) { k += step; c++; } return c; };
+    const t = band(true, 0, 1, h * 0.25), b = band(true, h - 1, -1, h * 0.25);
+    const l = band(false, 0, 1, w * 0.25), r = band(false, w - 1, -1, w * 0.25);
+    const sides = [t, b, l, r].filter((s, i) => s >= Math.max(2, (i < 2 ? h : w) * 0.012)).length;
+    if (sides < 3) return null;
+    /* un cadre a la même épaisseur des deux côtés : on ne retire que la bande la plus fine,
+       pour ne jamais rogner un fond noir qui fait partie de la composition */
+    const pair = (x, y) => (x && y ? Math.min(x, y) : x);
+    const L = pair(l, r), R = pair(r, l), T = pair(t, b), B = pair(b, t);
+    const m = 1;   /* un pixel de plus : pas de liseré sombre */
+    return { l: L ? (L + m) / w : 0, t: T ? (T + m) / h : 0, r: R ? (R + m) / w : 0, b: B ? (B + m) / h : 0 };
+  }
   function makeTex(cv) {
     const t = new THREE.CanvasTexture(cv);
     t.minFilter = THREE.LinearMipmapLinearFilter;
@@ -642,6 +669,7 @@
     active++;
     try {
       const r = it.shop ? await composeShop(it) : await decodeScaled(it.url, LOW_TEX);
+      if (!it.shop) it.cadre = blackFrame(r.canvas);   /* cadre noir dans le fichier : retiré pour le tirage */
       it.lowTex = makeTex(r.canvas);
       if (!it.hiTex) it.u.uTex.value = it.lowTex;
       const th = document.createElement("canvas");
@@ -1841,13 +1869,13 @@
   };
   /* ambiances : la galerie 3D, puis les photos d'intérieur (js/photos.js → INTERIEURS) */
   const SCENES = [{ nom: "Galerie" }].concat(typeof INTERIEURS !== "undefined" ? INTERIEURS : []);
-  const atRoom = $("#atRoom"), atBg = $("#atBg"), atBlur = $("#atBlur"), atArt = $("#atArt"), atArtImg = $("#atArtImg"), atSheen = $("#atSheen"), atHaze = $("#atHaze"), atMirror = $("#atMirror");
+  const atRoom = $("#atRoom"), atBg = $("#atBg"), atBlur = $("#atBlur"), atArt = $("#atArt"), atArtImg = $("#atArtImg");
   const tmpV = new THREE.Vector3();
   const fmtPrice = (n) => new Intl.NumberFormat("fr-FR").format(Math.round(n)) + " €";   /* espace insécable : « 790 € » ne se coupe jamais */
   /* les tirages proposés pour une photo (formats, supports, prix, exemplaires restants) */
   function offerFor(it) {
     if (!TIR || !it || it.tirage === false || it.world.cfg.tirages === false) return null;
-    const r = it.ratio;
+    const c = it.cadre, r = c ? (it.ratio * (1 - c.l - c.r)) / (1 - c.t - c.b) : it.ratio;   /* sans le cadre noir */
     const dims = (L) => (r >= 1 ? [L, Math.round(L / r)] : [Math.round(L * r), L]);
     if (it.unique) {
       const L = it.unique.grandCote || 150;
@@ -1901,17 +1929,19 @@
     floor.position.set(0, 0, 6);
     floor.renderOrder = 2;
     /* l'œuvre : plexiglas brillant (reflet qui glisse) ou papier d'art mat avec marge blanche */
-    AT.artU = { uTex: { value: blank }, uPlexi: { value: 1 }, uMarg: { value: AT.marg }, uLight: { value: new THREE.Vector2() }, uRefl: { value: 0 }, uFade: { value: 0 } };
+    AT.artU = { uTex: { value: blank }, uPlexi: { value: 1 }, uMarg: { value: AT.marg }, uLight: { value: new THREE.Vector2() }, uRefl: { value: 0 }, uFade: { value: 0 }, uCrop: { value: new THREE.Vector4(0, 0, 0, 0) } };
     const ART_VERT = `varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`;
     const ART_FRAG = `
-      uniform sampler2D uTex; uniform float uPlexi; uniform vec2 uMarg; uniform vec2 uLight; uniform float uRefl; uniform float uFade;
+      uniform sampler2D uTex; uniform float uPlexi; uniform vec2 uMarg; uniform vec2 uLight; uniform float uRefl; uniform float uFade; uniform vec4 uCrop;
       varying vec2 vUv;
       void main(){
         vec2 uv = vUv;
         vec2 iuv = (uv - uMarg) / (1.0 - 2.0 * uMarg);
         float inImg = step(0.0, iuv.x) * step(iuv.x, 1.0) * step(0.0, iuv.y) * step(iuv.y, 1.0);
         vec3 paper = vec3(0.90, 0.89, 0.86);
-        vec3 col = mix(paper, texture2D(uTex, clamp(iuv, 0.0, 1.0)).rgb, inImg);
+        /* uCrop = cadre noir à ignorer (gauche, haut, droite, bas) */
+        vec2 cuv = vec2(uCrop.x + clamp(iuv.x, 0.0, 1.0) * (1.0 - uCrop.x - uCrop.z), uCrop.w + clamp(iuv.y, 0.0, 1.0) * (1.0 - uCrop.y - uCrop.w));
+        vec3 col = mix(paper, texture2D(uTex, cuv).rgb, inImg);
         /* galerie : seulement la photo, sur le noir, qui arrive en fondu */
         col *= smoothstep(0.0, 1.0, uFade);
         float a = 1.0;
@@ -2024,7 +2054,6 @@
       im.onload = im.onerror = () => {
         if (tok !== sceneTok) return;
         atBg.src = im.src; atBlur.src = im.src;
-        atMirror.style.backgroundImage = `url("${im.src}")`;   /* la pièce se reflète dans le plexiglas brillant */
         (atBg.decode ? atBg.decode() : Promise.resolve()).catch(() => {}).then(show);
       };
       im.src = encodeURI(sc.image);
@@ -2117,18 +2146,7 @@
     atArt.style.boxShadow = `${sh.x.toFixed(1)}px ${sh.y.toFixed(1)}px ${sh.blur.toFixed(1)}px rgba(0,0,0,${sh.a.toFixed(2)}), 0 ${(pxm * 0.002).toFixed(1)}px ${(pxm * 0.004).toFixed(1)}px rgba(0,0,0,.3)`;
     /* un poil moins de contraste sur l'œuvre : elle se fond mieux dans la lumière de la pièce */
     atArt.style.filter = artFilter(sc, AT.it);
-    AT.reflet = lerp(AT.reflet == null ? AT.tgtReflet || 0 : AT.reflet, AT.tgtReflet || 0, f(0.1));
-    /* deux rendus qui se fondent : vernis brillant (lueur + reflet de la pièce) / anti-reflet (voile mat) */
-    atSheen.style.opacity = Math.min(pl, AT.reflet).toFixed(3);
-    atHaze.style.opacity = Math.max(0, pl - AT.reflet).toFixed(3);
-    /* sous le vernis brillant, les noirs paraissent plus profonds (sauf rendu « pur ») */
-    atArtImg.style.filter = AT.it && AT.it.world.cfg.rendu === "pur" ? "" : `contrast(${(1 + 0.07 * Math.min(pl, AT.reflet)).toFixed(3)})`;
-    /* la lueur se place du côté d'où vient la lumière de la pièce */
-    const src = sc.source || [0.5, -0.3];
-    let lx = src[0] * W2 - cx, ly = src[1] * H2 - cy; const ld = Math.hypot(lx, ly) || 1; lx /= ld; ly /= ld;
-    atSheen.style.setProperty("--hx", `${(50 + lx * 32).toFixed(1)}%`);
-    atSheen.style.setProperty("--hy", `${(50 + ly * 38).toFixed(1)}%`);
-    atSheen.style.setProperty("--ha", `${(Math.atan2(-ly, -lx) * 180 / Math.PI + 90).toFixed(0)}deg`);
+    /* pas d'effet de reflet : l'œuvre est montrée telle quelle, brillant comme anti-reflet (choix de Benjamin) */
     const gap = Math.max(12, pxm * 0.06);
     /* pas la place sous l'œuvre (objets posés sur le meuble) : la cote de largeur passe au-dessus */
     const up = T + ah + gap + 34 > oy + maxB;
@@ -2177,7 +2195,7 @@
     const sup = TIR.supports[AT.si] || {};
     const plexi = AT.si.startsWith("plexi");
     AT.tgtPlexi = plexi ? 1 : 0;
-    AT.tgtReflet = plexi ? (sup.reflet == null ? 1 : sup.reflet) : 0;
+    atArt.classList.toggle("is-mat", plexi && sup.reflet != null && sup.reflet < 1);   /* anti-reflet : voile mat très léger */
     AT.tgtThick = plexi ? 0.03 : 0.008;
     AT.tgtMarg.set(0, 0);   /* plexiglas comme tirage d'art : image à fond perdu, sans marge blanche */
     $("#dimW b").textContent = `${fmt.dims[0]} cm`;
@@ -2252,6 +2270,13 @@
       atArt.classList.add("is-loading");
       atArtImg.onload = atArtImg.onerror = () => atArt.classList.remove("is-loading");
       atArtImg.src = it.url;
+    }
+    {
+      const c = it.cadre, cw = c ? 1 - c.l - c.r : 1, ch = c ? 1 - c.t - c.b : 1;
+      if (AT.artU) AT.artU.uCrop.value.set(c ? c.l : 0, c ? c.t : 0, c ? c.r : 0, c ? c.b : 0);
+      Object.assign(atArtImg.style, c
+        ? { position: "absolute", width: `${(100 / cw).toFixed(3)}%`, height: `${(100 / ch).toFixed(3)}%`, left: `${(-100 * c.l / cw).toFixed(3)}%`, top: `${(-100 * c.t / ch).toFixed(3)}%` }
+        : { position: "", width: "", height: "", left: "", top: "" });
     }
     $("#atTitle").textContent = it.titre || "";
     $("#atMeta").textContent = [W.nom, it.lieu, it.annee].filter(Boolean).join("  ·  ");
@@ -2406,20 +2431,12 @@
     ctx.fillStyle = "#222"; ctx.fillRect(x, y, w, h);
     ctx.restore();
     ctx.filter = artFilter(sc, it.shop.src);
-    ctx.drawImage(art.canvas, x, y, w, h);
-    ctx.filter = "none";
-    /* vernis du plexiglas brillant : grande lueur douce du côté de la lumière de la pièce */
     {
-      const src = sc.source || [0.5, -0.3];
-      let lx = src[0] * iw - A.cx, ly = src[1] * ih - A.cy; const ld = Math.hypot(lx, ly) || 1; lx /= ld; ly /= ld;
-      const gx = x + w * (0.5 + lx * 0.32), gy = y + h * (0.5 + ly * 0.38), R = Math.max(w, h) * 0.7;
-      ctx.save(); ctx.beginPath(); ctx.rect(x, y, w, h); ctx.clip();
-      ctx.globalCompositeOperation = "screen";
-      const g = ctx.createRadialGradient(gx, gy, 0, gx, gy, R);
-      g.addColorStop(0, "rgba(255,255,255,.18)"); g.addColorStop(0.45, "rgba(255,255,255,.06)"); g.addColorStop(1, "rgba(255,255,255,0)");
-      ctx.fillStyle = g; ctx.fillRect(x, y, w, h);
-      ctx.restore();
+      const c = it.shop.src.cadre, aw2 = art.canvas.width, ah2 = art.canvas.height;
+      if (c) ctx.drawImage(art.canvas, c.l * aw2, c.t * ah2, (1 - c.l - c.r) * aw2, (1 - c.t - c.b) * ah2, x, y, w, h);
+      else ctx.drawImage(art.canvas, x, y, w, h);
     }
+    ctx.filter = "none";
     return { canvas: cv, ratio: cv.width / cv.height };
   }
   function disposeShop() {
@@ -2810,6 +2827,7 @@
     amb: () => [...ambLive.entries()].map(([i, v]) => `${i.titre}:${i.son}:${v.lvl.toFixed(2)}${v.src ? '' : '(prépa)'}`).join(' | ') + ` · musique×${audio ? audio.duck.gain.value.toFixed(2) : '-'}`,
     zoomInfo: () => ({ k: +zoom.k.toFixed(2), tk: +zoom.tk.toFixed(2), x: +zoom.tx.toFixed(3), y: +zoom.ty.toFixed(3), mode }),
     info: () => ({ world: W.nom, MAX_S: W.MAX_S, current, target, mode, entered, loaded: doneCount, total: totalCount, errors: worlds.flatMap((w) => w.items.filter((i) => i.state === "error").map((i) => i.url)) }),
+    cadres: () => worlds.flatMap((w) => w.items.filter((i) => i.cadre).map((i) => `${w.nom}/${i.titre}: l${(i.cadre.l*100).toFixed(1)} t${(i.cadre.t*100).toFixed(1)} r${(i.cadre.r*100).toFixed(1)} b${(i.cadre.b*100).toFixed(1)}`)).join(' | ') + ` · chargées ${doneCount}/${totalCount}`,
     get items() { return W.items; },
     get chapters() { return W.chapters; }
   };
