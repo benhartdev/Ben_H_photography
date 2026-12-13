@@ -2737,7 +2737,7 @@
       if (it === focusItem) it.revealT = 1;
       if (it.revealT) u.uReveal.value = Math.min(1, u.uReveal.value + dt * 0.55);
       u.uVel.value = velN * 0.6 * motion;
-      u.uHover.value = lerp(u.uHover.value, it === hovered ? 1 : 0, f(0.08));
+      u.uHover.value = lerp(u.uHover.value, it === hovered && !it.rond ? 1 : 0, f(0.08));   /* toile détourée : pas d'effet de survol (elle sortirait de son emplacement) */
       const dim = (mode === "focus" || atDive) && it !== focusItem ? 0.14 : 1;
       u.uDim.value = lerp(u.uDim.value, dim, f(0.06));
       if (W.ecrin) {
