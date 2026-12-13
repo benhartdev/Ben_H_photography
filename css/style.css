@@ -96,7 +96,7 @@ body.is-entered .loader { opacity: 0; visibility: hidden; }
 .enter:hover::before { transform: scaleX(1); transform-origin: left; }
 .enter span { position: relative; }
 .enter--ghost { border-color: var(--faint); color: var(--mute); }
-.loader__foot { position: absolute; bottom: var(--pad); left: 0; right: 0; text-align: center; color: var(--mute); }
+.loader__foot { position: absolute; bottom: calc(max(var(--pad), 16px) + 22px + env(safe-area-inset-bottom)); left: 0; right: 0; text-align: center; color: var(--mute); }   /* au-dessus du copyright, jamais dessus */
 
 /* =========================================================
    MESSAGE (serveur local / WebGL)
@@ -402,10 +402,10 @@ html.has-cursor .cursor.is-hover { width: 56px; height: 56px; margin: -28px 0 0 
 
 /* Copyright, en tout petit, en bas de l'accueil */
 .loader__copy {
-  position: absolute; left: 0; right: 0; bottom: 14px; z-index: 3; text-align: center; pointer-events: none;
+  position: absolute; left: 0; right: 0; bottom: calc(14px + env(safe-area-inset-bottom)); z-index: 3; text-align: center; pointer-events: none;
   font-family: var(--mono); font-size: 9px; letter-spacing: .18em; text-transform: uppercase; color: rgba(235, 231, 224, .35);
 }
-.loader.is-ready .loader__foot { bottom: calc(var(--pad) + 14px); }
+.loader.is-ready .loader__foot { bottom: calc(max(var(--pad), 16px) + 36px + env(safe-area-inset-bottom)); }
 
 /* « Préparation de la traversée » : plus gros et plus lisible */
 .loader__sub { font-size: clamp(14px, 1.15vw, 22px); letter-spacing: .3em; color: rgba(235, 231, 224, .8); margin-top: 30px; }
