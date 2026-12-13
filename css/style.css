@@ -497,6 +497,9 @@ body.is-atelier .hud-top { z-index: 15; }
 .atelier__room.is-swap .atelier__bg, .atelier__room.is-swap .atelier__art, .atelier__room.is-swap .atelier__blur { opacity: 0; }
 .atelier__art { box-sizing: border-box; background: transparent; transition: opacity .45s var(--ease); overflow: hidden; }
 .atelier__art.is-loading { opacity: 0; }
+/* toile ronde (PNG détouré) : pas de découpe rectangulaire, l'ombre suit le contour */
+.atelier__art.is-rond { overflow: visible; }
+.atelier.is-rond .dim--h { display: none; }
 /* plexi anti-reflet : un voile mat très très léger, rien d'autre */
 .atelier__haze { position: absolute; inset: 0; pointer-events: none; background: rgba(255, 255, 255, .035); opacity: 0; transition: opacity .6s var(--ease); }
 .atelier__art.is-mat .atelier__haze { opacity: 1; }
@@ -585,3 +588,12 @@ body.is-shopend .hud-bottom, body.is-shopend .hud-rail, body.is-shopend .shop-ba
 .shop-end__inner { max-width: 900px; text-align: center; display: flex; flex-direction: column; align-items: center; gap: 4vh; }
 .shop-end__title { font-family: var(--serif); font-style: italic; font-weight: 300; font-size: clamp(44px, 5vw, 96px); line-height: 1; }
 .shop-end__text { max-width: 560px; color: var(--mute); line-height: 1.9; font-size: clamp(15px, 1.1vw, 18px); }
+
+/* =========================================================
+   PLEIN ÉCRAN
+   ========================================================= */
+.menu__full { font-size: 15px; line-height: 1; padding: 6px 2px; opacity: .8; }
+.menu__full.is-on { opacity: .45; }
+/* téléphone avec encoche ou coins arrondis (plein écran, appli) : le menu et les textes restent visibles */
+.hud-top { padding-left: max(var(--pad), env(safe-area-inset-left)); padding-right: max(var(--pad), env(safe-area-inset-right)); padding-top: max(var(--pad), env(safe-area-inset-top)); }
+.hud-bottom { padding-left: max(var(--pad), env(safe-area-inset-left)); padding-right: max(var(--pad), env(safe-area-inset-right)); padding-bottom: max(var(--pad), env(safe-area-inset-bottom)); }

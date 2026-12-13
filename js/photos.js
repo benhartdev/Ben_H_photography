@@ -185,6 +185,17 @@ const CHAPITRES_OBJETS = [
       { f: "BENH4722-Modifier.jpg", titre: "Feuille d'or", w: 1500, h: 2000 },
       { f: "BENH4733-Modifier.jpg", titre: "Courbe", w: 1500, h: 2000 }
     ]
+  },
+  {
+    titre: "Liaison",
+    sousTitre: "L'or et le fil",
+    photos: [
+      /* le tableau original, détouré (PNG transparent) : vendu comme pièce unique.
+         ⚠ PROVISOIRE : diamètre (grandCote, en cm) et prix (0 = « sur demande ») à donner par Benjamin */
+      { f: "liaison.png", titre: "Liaison", rond: true, unique: { grandCote: 80, prix: 0, support: "toile" }, w: 1586, h: 1600 },
+      { f: "LIAISON 2.jpg", cadre: [0.0586, 0.0778, 0.0586, 0.0778], titre: "Liaison — l'or", w: 2000, h: 1406 },
+      { f: "LIAISON 3.jpg", cadre: [0.0547, 0.0778, 0.0547, 0.0778], titre: "Liaison — le cœur", w: 2000, h: 1406 }
+    ]
   }
 ];
 /* Doublons laissés de côté : BENH1403-Edit-tif.jpg (version TIFF de BENH1403-Edit.jpg),
@@ -304,6 +315,8 @@ const TIRAGES = {
     /* finition : petit texte sous le nom, sur le bouton */
     plexi: { nom: "Plexi-Dark", finition: "Brillant", detail: "Plexi-Dark 5 mm, finition brillante : profondeur et éclat.", reflet: 1 },
     plexiAR: { nom: "Plexi-Dark", finition: "Anti-reflet", detail: "Plexi-Dark 5 mm, finition anti-reflet : se regarde sans reflet, même face à une fenêtre.", reflet: 0.12 },
+    /* tableau original (Subrosa) : un seul exemplaire */
+    toile: { nom: "Toile originale", finition: "Pièce unique", detail: "Peinture originale sur toile, signée : un seul exemplaire au monde." },
     papier: { nom: "Tirage d'art", detail: "Papier fine art mat, imprimé à fond perdu (sans marge)." }
   },
   mentions: "Signé et numéroté · certificat d'authenticité · livraison en France métropolitaine"
@@ -322,6 +335,11 @@ const TIRAGES = {
    - lumiere : luminosité de l'œuvre pour coller à l'éclairage de la pièce (1 = normale)
    - eviter  : (facultatif) objets que l'œuvre ne doit jamais recouvrir, en rectangles
                [gauche, haut, droite, bas] (fractions de la photo) : l'œuvre se décale sur le côté
+   - oeuvres : (facultatif) liste de fichiers : la pièce n'est proposée que pour ces œuvres-là
+   - sauf    : (facultatif) liste de fichiers : la pièce n'est PAS proposée pour ces œuvres-là
+   - telle   : true = la photo de la pièce est montrée telle quelle (l'œuvre y est déjà accrochée)
+   - carre   : true = proposée seulement pour les photos carrées
+   - ouverture : [gauche, haut, droite, bas] = l'intérieur d'un cadre déjà au mur : la photo y est placée exactement
    - source  : (facultatif) d'où vient la lumière [x, y] (fractions de la photo ; y négatif = au-dessus) :
                l'ombre portée de l'œuvre part à l'opposé
    - monter  : (facultatif) remonter un format, en mètres réels. Ex. { grand: 0.15 } = grand format 15 cm plus haut
@@ -340,6 +358,14 @@ const INTERIEURS = [
   { nom: "Brique", image: "photos-web/interieurs/loft-brique.jpg", largeur: 4.6, x: 0.612, y: 0.36, basMax: 0.515, vue: 0.5, clair: true, lumiere: 0.98,
     source: [0.20, 0.15],                    /* suspension et verrière à gauche */
     eviter: [[0.24, 0, 0.365, 0.23], [0.05, 0.22, 0.335, 0.60]] },  /* suspension, palmier */
+  { nom: "Noir & or", image: "photos-web/interieurs/salon-noir-or.jpg", largeur: 4.75, x: 0.51, y: 0.40, basMax: 0.60, vue: 0.52, clair: true, lumiere: 0.96,
+    source: [0.5, -0.05], sauf: ["liaison.png"] },   /* Liaison a sa propre version (la vraie photo, ci-dessous) */
+  /* la même pièce, avec la toile « Liaison » vraiment accrochée : montrée telle quelle, pour ce tableau seulement */
+  { nom: "Noir & or", image: "photos-web/interieurs/noir-or-toile.jpg", largeur: 4.75, x: 0.51, y: 0.40, basMax: 0.60, vue: 0.52, clair: true,
+    oeuvres: ["liaison.png"], telle: true },
+  /* salon classique avec un cadre doré : les photos CARRÉES seulement, placées dans le cadre */
+  { nom: "George V", image: "photos-web/interieurs/georges-v.jpg", largeur: 3.6, x: 0.4493, y: 0.4116, vue: 0.42, clair: true, lumiere: 0.97,
+    carre: true, ouverture: [0.306, 0.2968, 0.5925, 0.5264] },
   { nom: "Buffet", image: "photos-web/interieurs/loft-console.jpg", largeur: 4.0, x: 0.528, y: 0.42, basMax: 0.525, vue: 0.5, clair: true, lumiere: 0.88,
     source: [0.53, -0.10],                   /* spots au-dessus du buffet */
     eviter: [[0.215, 0.415, 0.335, 0.66]] }  /* la lampe champignon */

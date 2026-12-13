@@ -167,7 +167,8 @@
       uv += (d > 0.0001 ? toM / d : vec2(0.0)) * ripple;
       uv = (uv - 0.5) * (1.0 - 0.035 * uHover) + 0.5;
       float s = uVel * 0.025;
-      vec3 tex = vec3(texture2D(uTex, uv + vec2(s, 0.0)).r, texture2D(uTex, uv).g, texture2D(uTex, uv - vec2(s, 0.0)).b);
+      vec4 t0 = texture2D(uTex, uv);
+      vec3 tex = vec3(texture2D(uTex, uv + vec2(s, 0.0)).r, t0.g, texture2D(uTex, uv - vec2(s, 0.0)).b);
       vec3 ph = vec3(0.05) + 0.03 * noise(vUv * 5.0 + uTime * 0.3);
       vec3 col = mix(ph, tex, uLoaded);
 
@@ -189,7 +190,7 @@
 
       col *= uDim;
       col = mix(col, uBg, smoothstep(uFog.x - 1.0, uFog.y - 2.0, vDepth));
-      float alpha = max(vis, line * (1.0 - uReveal * 0.85));
+      float alpha = max(vis * mix(1.0, t0.a, uLoaded), line * (1.0 - uReveal * 0.85));   /* PNG détouré : transparent hors de l'œuvre */
       float soft = smoothstep(0.0, 0.22, bd.x) * smoothstep(0.0, 0.22, bd.y);
       alpha *= mix(1.0, soft, uMask);
       if (uReflect > 0.5) alpha *= (1.0 - smoothstep(0.0, 0.5, vUv.y)) * mix(0.13, 0.2, uMask);
@@ -907,8 +908,32 @@
     return null;
   }
   /* clic sur un univers : la caméra plonge dans l'image, puis téléportation dans l'univers */
+  /* ---------- Plein écran ----------
+     Sur téléphone, on passe en plein écran en entrant dans un univers (barres du navigateur masquées,
+     en portrait comme en paysage). Le bouton ⛶ du menu permet d'y revenir. L'iPhone ne le permet pas :
+     là, il faut « Ajouter à l'écran d'accueil » (le site s'ouvre alors comme une appli, voir manifest.webmanifest). */
+  const fsEl = document.documentElement;
+  const canFull = !!(fsEl.requestFullscreen || fsEl.webkitRequestFullscreen);
+  const isFull = () => !!(document.fullscreenElement || document.webkitFullscreenElement);
+  const standalone = () => matchMedia("(display-mode: fullscreen), (display-mode: standalone)").matches || navigator.standalone === true;
+  function goFull() {
+    if (!canFull || isFull() || standalone()) return;
+    try {
+      const p = fsEl.requestFullscreen ? fsEl.requestFullscreen({ navigationUI: "hide" }) : fsEl.webkitRequestFullscreen();
+      if (p && p.catch) p.catch(() => {});
+    } catch (e) {}
+  }
+  function leaveFull() { try { (document.exitFullscreen || document.webkitExitFullscreen).call(document); } catch (e) {} }
+  const btnFull = $("#btnFull");
+  const syncFull = () => { btnFull.hidden = !canFull || standalone(); btnFull.classList.toggle("is-on", isFull()); };
+  btnFull.addEventListener("click", () => (isFull() ? leaveFull() : goFull()));
+  document.addEventListener("fullscreenchange", syncFull);
+  document.addEventListener("webkitfullscreenchange", syncFull);
+  syncFull();
+
   function chooseWorld(w) {
     if (entered || !hub.showing || hub.dive) return;
+    if (isTouch) goFull();   /* téléphone / tablette : plein écran en entrant (le toucher autorise la demande) */
     /* le son démarre à l'arrivée dans l'univers choisi (pas avant, sinon on entendrait l'ancien univers) ;
        on prépare juste l'audio maintenant, pendant le clic, comme l'exigent les navigateurs */
     if (wantSound && !soundOn) { if (!audio) audio = buildAudio(); if (audio) audio.ctx.resume(); hub.soundOnArrival = true; }
@@ -1557,7 +1582,7 @@
     focusTitle.textContent = it.titre || "";
     focusMeta.textContent = [it.lieu, it.annee, it.chapter.titre].filter(Boolean).join("  ·  ");
     $("#focusBuy").hidden = !(it.shop || offerFor(it));   /* « Acquérir un tirage » si l'œuvre est en vente */
-    $("#focusBuy").textContent = it.shop ? "Choisir ce tirage" : "Acquérir un tirage";
+    $("#focusBuy").textContent = it.shop ? (it.shop.src.unique ? "Choisir cette œuvre" : "Choisir ce tirage") : it.unique ? "Acquérir l'œuvre originale" : "Acquérir un tirage";
     loadHi(it);
     chime();
   }
@@ -1845,12 +1870,12 @@
   const SCENES = [{ nom: "Galerie" }].concat(typeof INTERIEURS !== "undefined" ? INTERIEURS : []);
   const atRoom = $("#atRoom"), atBg = $("#atBg"), atBlur = $("#atBlur"), atArt = $("#atArt"), atArtImg = $("#atArtImg");
   const tmpV = new THREE.Vector3();
-  const fmtPrice = (n) => new Intl.NumberFormat("fr-FR").format(Math.round(n)) + " €";   /* espace insécable : « 790 € » ne se coupe jamais */
+  const fmtPrice = (n) => !n ? "Sur demande" : new Intl.NumberFormat("fr-FR").format(Math.round(n)) + " €";   /* espace insécable : « 790 € » ne se coupe jamais */
   /* les tirages proposés pour une photo (formats, supports, prix, exemplaires restants) */
   function offerFor(it) {
     if (!TIR || !it || it.tirage === false || it.world.cfg.tirages === false) return null;
     const c = it.cadre, r = c ? (it.ratio * (1 - c.l - c.r)) / (1 - c.t - c.b) : it.ratio;   /* sans le cadre noir */
-    const dims = (L) => (r >= 1 ? [L, Math.round(L / r)] : [Math.round(L * r), L]);
+    const dims = (L) => (it.rond ? [L, L] : r >= 1 ? [L, Math.round(L / r)] : [Math.round(L * r), L]);   /* rond : diamètre */
     if (it.unique) {
       const L = it.unique.grandCote || 150;
       return [{ id: "unique", nom: "Pièce unique", dims: dims(L), edition: 1, vendus: it.unique.vendu ? 1 : 0,
@@ -1989,9 +2014,29 @@
 
   const atScenes = $("#atScenes");
   $("#atScenesGroup").hidden = SCENES.length < 2;
+  /* une pièce peut être réservée à certaines œuvres (oeuvres), aux photos carrées (carre) */
+  function sceneOk(sc, it) {
+    if (!sc || !sc.image || !it) return true;
+    if (sc.oeuvres) return sc.oeuvres.includes(it.f);
+    if (sc.sauf && sc.sauf.includes(it.f)) return false;
+    if (sc.carre) {
+      const c = it.cadre, r = c ? (it.ratio * (1 - c.l - c.r)) / (1 - c.t - c.b) : it.ratio;
+      return !it.rond && Math.abs(r - 1) < 0.04;
+    }
+    return true;
+  }
+  /* pièce de départ pour une œuvre : la sienne si elle en a une (oeuvres), sinon la première permise */
+  function sceneFor(it, cur) {
+    const own = SCENES.findIndex((sc) => sc.oeuvres && it && sc.oeuvres.includes(it.f));
+    if (own >= 0) return own;
+    if (cur >= 0 && sceneOk(SCENES[cur], it)) return cur;
+    const i = SCENES.findIndex((sc, j) => j > 0 && sceneOk(sc, it));
+    return i > 0 ? i : 0;
+  }
   function renderScenes() {
     atScenes.innerHTML = "";
     SCENES.forEach((sc, i) => {
+      if (!sceneOk(sc, AT.it)) return;
       const b = document.createElement("button");
       b.className = i === (AT.want >= 0 ? AT.want : AT.sc) ? "is-active" : "";
       b.style.backgroundImage = sc.image ? `url("${encodeURI(sc.image)}")` : "linear-gradient(#000, #000)";
@@ -2073,6 +2118,8 @@
     const maxB = (sc.basMax || 1) * H2;
     /* place d'une œuvre de wm × hm mètres sur le mur (en pixels de la pièce affichée) */
     const artAt = (wm, hm, lift) => {
+      /* cadre déjà accroché : la photo remplit exactement son ouverture */
+      if (sc.ouverture) { const o = sc.ouverture; return { aw: (o[2] - o[0]) * W2, ah: (o[3] - o[1]) * H2, cx: ((o[0] + o[2]) / 2) * W2, cy: ((o[1] + o[3]) / 2) * H2 }; }
       const aw = wm * pxm, ah = hm * pxm;
       let cx = sc.x * W2, cy = sc.y * H2 - lift * pxm;
       if (cy + ah / 2 > maxB) cy = maxB - ah / 2;
@@ -2114,15 +2161,28 @@
     atArt.style.transform = `translate3d(${L}px, ${T}px, 0)`;
     atArt.style.padding = `${(AT.marg.y * ah).toFixed(1)}px ${(AT.marg.x * aw).toFixed(1)}px`;
     /* ombre portée : elle part à l'opposé de la lumière de la pièce (sc.source), d'autant plus que l'œuvre est épaisse */
-    const sh = artShadow(sc, cx, cy, W2, H2, pxm, pl);
-    atArt.style.boxShadow = `${sh.x.toFixed(1)}px ${sh.y.toFixed(1)}px ${sh.blur.toFixed(1)}px rgba(0,0,0,${sh.a.toFixed(2)}), 0 ${(pxm * 0.002).toFixed(1)}px ${(pxm * 0.004).toFixed(1)}px rgba(0,0,0,.3)`;
-    /* un poil moins de contraste sur l'œuvre : elle se fond mieux dans la lumière de la pièce */
-    atArt.style.filter = artFilter(sc, AT.it);
+    const sh = artShadow(sc, cx, cy, W2, H2, pxm, AT.it && AT.it.rond ? 1 : pl);
+    const shadowCss = `${sh.x.toFixed(1)}px ${sh.y.toFixed(1)}px ${sh.blur.toFixed(1)}px rgba(0,0,0,${sh.a.toFixed(2)})`;
+    const rond = !!(AT.it && AT.it.rond);
+    atArt.classList.toggle("is-rond", rond);
+    /* la pièce est montrée telle quelle (l'œuvre y est déjà) : rien par-dessus */
+    atArt.style.visibility = sc.telle ? "hidden" : "";
+    if (sc.ouverture) { atArt.style.boxShadow = "none"; atArt.style.filter = artFilter(sc, AT.it); }
+    else if (rond) {
+      /* toile ronde : l'ombre suit son contour (PNG détouré) */
+      atArt.style.boxShadow = "none";
+      const base = artFilter(sc, AT.it);
+      atArt.style.filter = `${base === "none" ? "" : base + " "}drop-shadow(${shadowCss}) drop-shadow(0 ${(pxm * 0.003).toFixed(1)}px ${(pxm * 0.005).toFixed(1)}px rgba(0,0,0,.35))`;
+    } else {
+      atArt.style.boxShadow = `${shadowCss}, 0 ${(pxm * 0.002).toFixed(1)}px ${(pxm * 0.004).toFixed(1)}px rgba(0,0,0,.3)`;
+      /* un poil moins de contraste sur l'œuvre : elle se fond mieux dans la lumière de la pièce */
+      atArt.style.filter = artFilter(sc, AT.it);
+    }
     /* pas d'effet de reflet : l'œuvre est montrée telle quelle, brillant comme anti-reflet (choix de Benjamin) */
     const gap = Math.max(12, pxm * 0.06);
     /* pas la place sous l'œuvre (objets posés sur le meuble) : la cote de largeur passe au-dessus */
     const up = T + ah + gap + 34 > oy + maxB;
-    return { L, T, aw, ah, gap, up };
+    return { L, T, aw, ah, gap, up, sansCotes: !!(sc.telle || sc.ouverture) };
   }
 
   const atFormats = $("#atFormats"), atSupports = $("#atSupports");
@@ -2132,7 +2192,7 @@
     o.forEach((fo, i) => {
       const b = document.createElement("button");
       b.className = (i === AT.fi ? "is-active" : "") + (fo.vendus >= fo.edition ? " is-out" : "");
-      b.innerHTML = `<b>${fo.nom}</b><small>${fo.dims[0]} × ${fo.dims[1]} cm</small>`;
+      b.innerHTML = `<b>${fo.nom}</b><small>${AT.it && AT.it.rond ? "Ø " + fo.dims[0] : fo.dims[0] + " × " + fo.dims[1]} cm</small>`;
       b.dataset.cursor = fo.nom;
       b.addEventListener("click", () => {
         AT.fi = i;
@@ -2154,7 +2214,7 @@
     $("#atSupportDetail").textContent = (TIR.supports[AT.si] && TIR.supports[AT.si].detail) || "";
     const left = fmt.edition - fmt.vendus, total = o.reduce((n, x) => n + x.edition, 0);
     $("#atEdition").innerHTML = fmt.unique
-      ? (left > 0 ? "Pièce unique<br><em>Un seul tirage au monde</em>" : "Pièce unique — <em>déjà acquise</em>")
+      ? (left > 0 ? (AT.si === "toile" ? "Œuvre originale<br><em>Un seul exemplaire au monde</em>" : "Pièce unique<br><em>Un seul tirage au monde</em>") : "Pièce unique — <em>déjà acquise</em>")
       : left > 0
         ? `N° ${pad(fmt.vendus + 1)} / ${pad(fmt.edition)}<br><em>${left} exemplaire${left > 1 ? "s" : ""} disponible${left > 1 ? "s" : ""} · ${total} au total, tous formats</em>`
         : "Édition épuisée dans ce format";
@@ -2170,7 +2230,8 @@
     atArt.classList.toggle("is-mat", plexi && sup.reflet != null && sup.reflet < 1);   /* anti-reflet : voile mat très léger */
     AT.tgtThick = plexi ? 0.03 : 0.008;
     AT.tgtMarg.set(0, 0);   /* plexiglas comme tirage d'art : image à fond perdu, sans marge blanche */
-    $("#dimW b").textContent = `${fmt.dims[0]} cm`;
+    $("#dimW b").textContent = `${AT.it.rond ? "Ø " : ""}${fmt.dims[0]} cm`;
+    $("#atelier").classList.toggle("is-rond", !!AT.it.rond);   /* toile ronde : une seule cote (le diamètre) */
     $("#dimH b").textContent = `${fmt.dims[1]} cm`;
   }
   /* le plus grand format proposé */
@@ -2200,6 +2261,7 @@
     $("#atPrice").textContent = fmtPrice(AT.shown);
     /* cotes de l'œuvre, placées sur l'écran comme sur un plan */
     const rm = layoutRoom(f);
+    $(".atelier__dims").style.visibility = rm && rm.sansCotes ? "hidden" : "";   /* cadre déjà au mur, ou pièce telle quelle : pas de cotes */
     if (rm) {
       const dW = $("#dimW"), dH = $("#dimH");
       dW.classList.toggle("is-up", rm.up);
@@ -2250,6 +2312,8 @@
         ? { position: "absolute", width: `${(100 / cw).toFixed(3)}%`, height: `${(100 / ch).toFixed(3)}%`, left: `${(-100 * c.l / cw).toFixed(3)}%`, top: `${(-100 * c.t / ch).toFixed(3)}%` }
         : { position: "", width: "", height: "", left: "", top: "" });
     }
+    if (keep && AT.sc >= 0 && !sceneOk(SCENES[AT.sc], it)) setScene(sceneFor(it, -1));
+    else if (keep) renderScenes();
     $("#atTitle").textContent = it.titre || "";
     $("#atMeta").textContent = [W.nom, it.lieu, it.annee].filter(Boolean).join("  ·  ");
     $("#atConfirm").classList.remove("is-on");
@@ -2277,7 +2341,10 @@
       AT.fi = Math.max(0, AT.offer.findIndex((o) => o.id === pick.fmt.id));
       AT.si = Object.keys(AT.offer[AT.fi].supports)[0];
       AT.sc = -1; setScene(pick.scene, true);
-    } else if (AT.sc < 0) setScene(1, true); else { AT.ro.ok = false; renderScenes(); }
+    } else {
+      const want = sceneFor(it, AT.sc);
+      if (want !== AT.sc) { AT.sc = -1; setScene(want, true); } else { AT.ro.ok = false; renderScenes(); }
+    }
     mode = "atelier";
     document.body.classList.add("is-atelier");
     $("#atelier").setAttribute("aria-hidden", "false");
@@ -2356,7 +2423,9 @@
   }
   /* place de l'œuvre dans la photo de la pièce (en pixels de la photo), mêmes règles que le configurateur */
   function placeArt(sc, iw, ih, fmt) {
-    const pxm = iw / sc.largeur, aw = (fmt.dims[0] / 100) * pxm, ah = (fmt.dims[1] / 100) * pxm;
+    const pxm = iw / sc.largeur;
+    if (sc.ouverture) { const o = sc.ouverture; return { cx: ((o[0] + o[2]) / 2) * iw, cy: ((o[1] + o[3]) / 2) * ih, aw: (o[2] - o[0]) * iw, ah: (o[3] - o[1]) * ih, pxm }; }
+    const aw = (fmt.dims[0] / 100) * pxm, ah = (fmt.dims[1] / 100) * pxm;
     let cx = sc.x * iw, cy = sc.y * ih - ((sc.monter && sc.monter[fmt.id]) || 0) * pxm;
     const maxB = (sc.basMax || 1) * ih;
     if (cy + ah / 2 > maxB) cy = maxB - ah / 2;
@@ -2397,18 +2466,23 @@
     ctx.drawImage(room, c.x0, c.y0, c.cw, c.ch, 0, 0, cv.width, cv.height);
     const x = (A.cx - A.aw / 2 - c.x0) * k, y = (A.cy - A.ah / 2 - c.y0) * k, w = A.aw * k, h = A.ah * k, m = A.pxm * k;
     /* ombre douce sur le mur, puis l'œuvre (éclairée comme la pièce) */
-    const sh = artShadow(sc, A.cx, A.cy, iw, ih, A.pxm, 1);
+    if (sc.telle) return { canvas: cv, ratio: cv.width / cv.height };   /* l'œuvre est déjà dans la photo */
+    const sh = artShadow(sc, A.cx, A.cy, iw, ih, A.pxm, 1), src = it.shop.src;
+    const setShadow = () => { ctx.shadowColor = `rgba(0,0,0,${sh.a.toFixed(2)})`; ctx.shadowBlur = sh.blur * k; ctx.shadowOffsetX = sh.x * k; ctx.shadowOffsetY = sh.y * k; };
+    if (!src.rond && !sc.ouverture) {
+      ctx.save(); setShadow();
+      ctx.fillStyle = "#222"; ctx.fillRect(x, y, w, h);
+      ctx.restore();
+    }
     ctx.save();
-    ctx.shadowColor = `rgba(0,0,0,${sh.a.toFixed(2)})`; ctx.shadowBlur = sh.blur * k; ctx.shadowOffsetX = sh.x * k; ctx.shadowOffsetY = sh.y * k;
-    ctx.fillStyle = "#222"; ctx.fillRect(x, y, w, h);
-    ctx.restore();
-    ctx.filter = artFilter(sc, it.shop.src);
+    if (src.rond && !sc.ouverture) setShadow();   /* toile ronde : l'ombre suit son contour */
+    ctx.filter = artFilter(sc, src);
     {
-      const c = it.shop.src.cadre, aw2 = art.canvas.width, ah2 = art.canvas.height;
+      const c = src.cadre, aw2 = art.canvas.width, ah2 = art.canvas.height;
       if (c) ctx.drawImage(art.canvas, c.l * aw2, c.t * ah2, (1 - c.l - c.r) * aw2, (1 - c.t - c.b) * ah2, x, y, w, h);
       else ctx.drawImage(art.canvas, x, y, w, h);
     }
-    ctx.filter = "none";
+    ctx.restore();
     return { canvas: cv, ratio: cv.width / cv.height };
   }
   function disposeShop() {
@@ -2425,7 +2499,7 @@
   }
   function buildShop(src) {
     const offer = offerFor(src);
-    const rooms = SCENES.map((sc, i) => ({ sc, i })).filter((r) => r.sc.image);
+    const rooms = SCENES.map((sc, i) => ({ sc, i })).filter((r) => r.sc.image && sceneOk(r.sc, src));
     if (!offer || !rooms.length) return null;
     disposeShop();
     const from = src.world, big = bigFmt(offer);
@@ -2435,8 +2509,8 @@
       /* une seule vue par pièce, dans le plus grand format (les autres tailles se voient dans le configurateur) */
       chapitres: [{
         titre: "Chez vous",
-        sousTitre: `${big.unique ? big.nom : big.nom + " format"} — ${big.dims[0]} × ${big.dims[1]} cm`,
-        photos: rooms.map((r) => ({ f: "", titre: r.sc.nom, lieu: src.titre || "", annee: `${big.dims[0]} × ${big.dims[1]} cm`, w: 3, h: 2 }))
+        sousTitre: `${big.unique ? big.nom : big.nom + " format"} — ${src.rond ? "Ø " + big.dims[0] : big.dims[0] + " × " + big.dims[1]} cm`,
+        photos: rooms.map((r) => ({ f: "", titre: r.sc.nom, lieu: src.titre || "", annee: src.rond ? `Ø ${big.dims[0]} cm` : `${big.dims[0]} × ${big.dims[1]} cm`, w: 3, h: 2 }))
       }]
     };
     const w = buildWorld(cfg, worlds.length);

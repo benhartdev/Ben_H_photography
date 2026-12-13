@@ -187,6 +187,10 @@ $liste = @(
   @{ nom = 'loft-sombre';  src = $planche; decoupe = @(776, 0, 1536, 506);   agrandir = 2 },
   @{ nom = 'loft-brique';  src = $planche; decoupe = @(0, 519, 762, 1024);   agrandir = 2 },
   @{ nom = 'loft-console'; src = $planche; decoupe = @(776, 519, 1536, 1024); agrandir = 2 },
+  # Noir & or AVEC la toile Subrosa de Benjamin (présentation de ce tableau-là) : aucune retouche
+  @{ nom = 'noir-or-toile'; src = 'upscaled_black_white_gold_interior_liaison.jpg' },
+  # salon classique avec un cadre doré vide : on y place seulement les photos carrées
+  @{ nom = 'georges-v';     src = 'interieur georges V.jpg' },
   @{ nom = 'salon-luxe';    src = 'senza 2 luxe.jpg';
      # 5e valeur : distance d'échantillonnage ; 6e = 1 : bas encombré (bougeoirs), déduit des côtés
      zones = @(,@(0.455, 0.314, 0.582, 0.601, 9, 1)) },
