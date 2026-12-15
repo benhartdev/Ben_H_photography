@@ -152,7 +152,7 @@
     }`;
   const PHOTO_FRAG = `
     uniform sampler2D uTex; uniform float uLoaded; uniform float uReveal; uniform float uVel;
-    uniform float uHover; uniform vec2 uMouse; uniform float uTime; uniform vec3 uBg;
+    uniform float uHover; uniform vec2 uMouse; uniform float uTime; uniform vec3 uBg; uniform float uZoom;
     uniform float uReflect; uniform float uDim; uniform float uMask; uniform vec2 uFog;
     varying vec2 vUv; varying float vDepth;
     float hash(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
@@ -165,7 +165,7 @@
       vec2 toM = uv - uMouse; float d = length(toM);
       float ripple = sin(d * 42.0 - uTime * 4.0) * 0.0045 * uHover * (1.0 - smoothstep(0.0, 0.5, d));
       uv += (d > 0.0001 ? toM / d : vec2(0.0)) * ripple;
-      uv = (uv - 0.5) * (1.0 - 0.035 * uHover) + 0.5;
+      uv = (uv - 0.5) * (1.0 - 0.035 * uHover * uZoom) + 0.5;   /* léger zoom au survol (pas pour les toiles détourées) */
       float s = uVel * 0.025;
       vec4 t0 = texture2D(uTex, uv);
       vec3 tex = vec3(texture2D(uTex, uv + vec2(s, 0.0)).r, t0.g, texture2D(uTex, uv - vec2(s, 0.0)).b);
@@ -289,12 +289,13 @@
     w.items.forEach((it) => {
       const u = {
         uTex: { value: blank }, uLoaded: { value: 0 }, uReveal: { value: 0 }, uVel: { value: 0 },
-        uHover: { value: 0 }, uMouse: { value: new THREE.Vector2(0.5, 0.5) }, uTime,
+        uHover: { value: 0 }, uMouse: { value: new THREE.Vector2(0.5, 0.5) }, uTime, uZoom: { value: 1 },
         uBg: { value: new THREE.Vector3(w.bg.r, w.bg.g, w.bg.b) }, uReflect: { value: 0 }, uDim: { value: 1 },
         uMask: { value: 0 }, uFog:   /* photos affichées en entier (plus de bords fondus) */ { value: new THREE.Vector2(st.fog[0], st.fog[1]) }
       };
       const common = { vertexShader: PHOTO_VERT, fragmentShader: PHOTO_FRAG, transparent: true, extensions: { derivatives: true } };
       it.u = u;
+      if (it.rond) u.uZoom.value = 0;   /* toile détourée : la goutte d'eau oui, le zoom non (elle sortirait de son emplacement) */
       it.mesh = new THREE.Mesh(geo, new THREE.ShaderMaterial({ ...common, uniforms: u }));
       it.refl = new THREE.Mesh(geo, new THREE.ShaderMaterial({ ...common, uniforms: { ...u, uReflect: { value: 1 } }, depthWrite: false, side: THREE.DoubleSide }));
       it.mesh.userData.item = it;
@@ -672,6 +673,7 @@
   /* la signature (logo), aussi dessinée sur le panneau 3D de l'épilogue */
   const logoImg = new Image();
   if ($(".about__logo")) logoImg.src = $(".about__logo").src;
+  logoImg.addEventListener("load", () => { if (ready) { LOGO.lastP = -1; drawLoaderLogo(1); } });   /* image lente : affichée dès qu'elle arrive */
   Promise.race([
     Promise.all([
       document.fonts.load(`italic 300 100px "Cormorant Garamond"`),
@@ -685,7 +687,7 @@
   /* ----- Logo de chargement : il se matérialise comme les photos des univers
      (coins de visée, puis dissolution lumineuse), au rythme du chargement ----- */
   const logoCv = $("#loaderLogo"), logoCtx = logoCv.getContext("2d");
-  const LOGO = { ready: false, W: 0, H: 0, PAD: 50, base: null, idx: null, noise: null, out: null, lastP: -1 };
+  const LOGO = { ready: false, W: 0, H: 0, PAD: 50, noise: null, lastP: -1 };
   const lhash = (x, y) => { const v = Math.sin(x * 127.1 + y * 311.7) * 43758.5453; return v - Math.floor(v); };
   const lnoise = (x, y) => {
     const ix = Math.floor(x), iy = Math.floor(y); let fx = x - ix, fy = y - iy;
@@ -693,25 +695,32 @@
     const a = lhash(ix, iy), b = lhash(ix + 1, iy), c = lhash(ix, iy + 1), d = lhash(ix + 1, iy + 1);
     return a + (b - a) * fx + (c - a) * fy + (a - b - c + d) * fx * fy;
   };
+  /* Le logo apparaît à travers un masque de « dissolution » fabriqué ici (bruit), sans jamais relire
+     les pixels de l'image : certains navigateurs (Firefox protégé) bloquent cette lecture et le logo restait invisible. */
+  const MASK_CELL = 4;   /* taille d'une case du masque, en pixels du logo (adoucie à l'affichage) */
   function prepLogo() {
     if (!logoImg.naturalWidth) return false;
     const LW = 1600, LH = Math.round((LW * logoImg.naturalHeight) / logoImg.naturalWidth), P = LOGO.PAD;
-    LOGO.W = LW + P * 2; LOGO.H = LH + P * 2;
+    LOGO.W = LW + P * 2; LOGO.H = LH + P * 2; LOGO.LW = LW; LOGO.LH = LH;
     logoCv.width = LOGO.W; logoCv.height = LOGO.H;
-    const off = document.createElement("canvas"); off.width = LOGO.W; off.height = LOGO.H;
-    const octx = off.getContext("2d");
-    octx.drawImage(logoImg, P, P, LW, LH);
-    LOGO.base = octx.getImageData(0, 0, LOGO.W, LOGO.H).data;
-    const idx = [], noise = [];
-    for (let y = 0; y < LOGO.H; y++) for (let x = 0; x < LOGO.W; x++) {
-      const i = y * LOGO.W + x;
-      if (LOGO.base[i * 4 + 3] < 4) continue;
-      const u = (x - P) / LH, v = (y - P) / LH;
-      idx.push(i);
-      noise.push(lnoise(u * 2.2 + 3, v * 2.2 + 3) * 0.65 + lnoise(u * 9.5, v * 9.5) * 0.35);
+    const MW = Math.ceil(LOGO.W / MASK_CELL), MH = Math.ceil(LOGO.H / MASK_CELL);
+    const noise = new Float32Array(MW * MH);
+    for (let y = 0; y < MH; y++) for (let x = 0; x < MW; x++) {
+      const u = (x * MASK_CELL + MASK_CELL / 2 - P) / LH, v = (y * MASK_CELL + MASK_CELL / 2 - P) / LH;
+      noise[y * MW + x] = lnoise(u * 2.2 + 3, v * 2.2 + 3) * 0.65 + lnoise(u * 9.5, v * 9.5) * 0.35;
     }
-    LOGO.idx = idx; LOGO.noise = noise;
-    LOGO.out = logoCtx.createImageData(LOGO.W, LOGO.H);
+    const mk = () => { const c = document.createElement("canvas"); c.width = MW; c.height = MH; return c; };
+    LOGO.mask = mk(); LOGO.edge = mk();
+    LOGO.maskData = LOGO.mask.getContext("2d").createImageData(MW, MH);
+    LOGO.edgeData = LOGO.edge.getContext("2d").createImageData(MW, MH);
+    LOGO.noise = noise; LOGO.MW = MW; LOGO.MH = MH;
+    /* le logo en couleur chaude, pour la lueur au bord de la dissolution */
+    const glow = document.createElement("canvas"); glow.width = LOGO.W; glow.height = LOGO.H;
+    const g = glow.getContext("2d");
+    g.drawImage(logoImg, P, P, LW, LH);
+    g.globalCompositeOperation = "source-in"; g.fillStyle = "rgb(255, 228, 190)"; g.fillRect(0, 0, LOGO.W, LOGO.H);
+    LOGO.glow = glow;
+    LOGO.tmp = document.createElement("canvas"); LOGO.tmp.width = LOGO.W; LOGO.tmp.height = LOGO.H;
     LOGO.ready = true;
     return true;
   }
@@ -719,24 +728,37 @@
     if (!LOGO.ready && !prepLogo()) return;
     if (Math.abs(p - LOGO.lastP) < 0.002) return;
     LOGO.lastP = p;
-    const r = p * 1.25 - 0.12, base = LOGO.base, out = LOGO.out.data;
-    out.fill(0);
-    for (let k = 0; k < LOGO.idx.length; k++) {
-      const i = LOGO.idx[k] * 4, n = LOGO.noise[k];
+    const r = p * 1.25 - 0.12, m = LOGO.maskData.data, ed = LOGO.edgeData.data, n0 = LOGO.noise;
+    for (let k = 0; k < n0.length; k++) {
+      const n = n0[k], e = r - n;
       const vis = smooth(n - 0.015, n + 0.015, r);
-      const e = r - n;
       const edge = smooth(0, 0.03, e) * (1 - smooth(0.03, 0.11, e)) * (1 - p);
-      const a = base[i + 3] / 255;
-      /* partie pas encore apparue : un très léger fantôme ; bord de dissolution : lueur chaude */
-      const alpha = Math.max(vis, 0.05) * a;
-      out[i] = Math.min(255, base[i] * 0.88 + edge * 120);
-      out[i + 1] = Math.min(255, base[i + 1] * 0.88 + edge * 110);
-      out[i + 2] = Math.min(255, base[i + 2] * 0.88 + edge * 90);
-      out[i + 3] = Math.min(255, alpha * 255 + edge * 160 * a);
+      m[k * 4 + 3] = Math.round(Math.max(vis, 0.05) * 255);   /* partie pas encore apparue : un très léger fantôme */
+      ed[k * 4 + 3] = Math.round(Math.min(1, edge) * 255);
     }
-    logoCtx.putImageData(LOGO.out, 0, 0);
+    LOGO.mask.getContext("2d").putImageData(LOGO.maskData, 0, 0);
+    LOGO.edge.getContext("2d").putImageData(LOGO.edgeData, 0, 0);
+    const P = LOGO.PAD, c = logoCtx;
+    c.clearRect(0, 0, LOGO.W, LOGO.H);
+    c.globalCompositeOperation = "source-over"; c.globalAlpha = 0.9;
+    c.drawImage(logoImg, P, P, LOGO.LW, LOGO.LH);
+    c.globalAlpha = 1; c.imageSmoothingEnabled = true;
+    c.globalCompositeOperation = "destination-in";
+    c.drawImage(LOGO.mask, 0, 0, LOGO.W, LOGO.H);
+    /* bord de dissolution : lueur chaude */
+    if (p < 1) {
+      const t = LOGO.tmp.getContext("2d");
+      t.globalCompositeOperation = "source-over"; t.clearRect(0, 0, LOGO.W, LOGO.H);
+      t.drawImage(LOGO.glow, 0, 0);
+      t.globalCompositeOperation = "destination-in"; t.imageSmoothingEnabled = true;
+      t.drawImage(LOGO.edge, 0, 0, LOGO.W, LOGO.H);
+      c.globalCompositeOperation = "lighter"; c.globalAlpha = 0.75;
+      c.drawImage(LOGO.tmp, 0, 0);
+      c.globalAlpha = 1;
+    }
+    c.globalCompositeOperation = "source-over";
     /* coins de visée, comme autour des photos avant leur apparition */
-    const P = LOGO.PAD, L = 40, x0 = P * 0.35, y0 = P * 0.35, x1 = LOGO.W - P * 0.35, y1 = LOGO.H - P * 0.35;
+    const L = 40, x0 = P * 0.35, y0 = P * 0.35, x1 = LOGO.W - P * 0.35, y1 = LOGO.H - P * 0.35;
     logoCtx.strokeStyle = `rgba(235,231,224,${(0.75 * (1 - smooth(0.7, 1, p))).toFixed(3)})`;
     logoCtx.lineWidth = 3;
     logoCtx.beginPath();
@@ -800,7 +822,7 @@
     worlds.forEach((w, i) => {
       const u = {
         uTex: { value: blank }, uLoaded: { value: 0 }, uReveal: { value: 0 }, uVel: { value: 0 },
-        uHover: { value: 0 }, uMouse: { value: new THREE.Vector2(0.5, 0.5) }, uTime,
+        uHover: { value: 0 }, uMouse: { value: new THREE.Vector2(0.5, 0.5) }, uTime, uZoom: { value: 1 },
         uBg: { value: new THREE.Vector3(bg.r, bg.g, bg.b) }, uReflect: { value: 0 }, uDim: { value: 1 },
         uMask: { value: 0 }, uFog: { value: new THREE.Vector2(st.fog[0], st.fog[1]) }
       };
@@ -2737,7 +2759,7 @@
       if (it === focusItem) it.revealT = 1;
       if (it.revealT) u.uReveal.value = Math.min(1, u.uReveal.value + dt * 0.55);
       u.uVel.value = velN * 0.6 * motion;
-      u.uHover.value = lerp(u.uHover.value, it === hovered && !it.rond ? 1 : 0, f(0.08));   /* toile détourée : pas d'effet de survol (elle sortirait de son emplacement) */
+      u.uHover.value = lerp(u.uHover.value, it === hovered ? 1 : 0, f(0.08));
       const dim = (mode === "focus" || atDive) && it !== focusItem ? 0.14 : 1;
       u.uDim.value = lerp(u.uDim.value, dim, f(0.06));
       if (W.ecrin) {
