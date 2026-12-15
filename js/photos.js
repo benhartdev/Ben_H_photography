@@ -173,7 +173,8 @@ const CHAPITRES_OBJETS = [
     titre: "Ferite",
     sousTitre: "Les fils et la blessure",
     photos: [
-      { f: "Ferite_4.jpg", tirage: false, titre: "Ferite IV", w: 2000, h: 2000 },
+      /* toile originale détourée (remplace Ferite_4.jpg) : pièce unique — ⚠ diamètre et prix PROVISOIRES */
+      { f: "ferite-4.png", titre: "Ferite IV", rond: true, unique: { grandCote: 80, prix: 0, support: "toile" }, w: 1600, h: 1562 },
       { f: "Ferite_4_zoom_1.jpg", titre: "Ferite IV — la faille", w: 2000, h: 1125 },
       { f: "Ferite_4_zoom_2.jpg", titre: "Ferite IV — le filet", w: 2000, h: 1125 },
       { f: "Ferite_4_zoom_3.jpg", titre: "Ferite IV — la suture", w: 2000, h: 1129 }
