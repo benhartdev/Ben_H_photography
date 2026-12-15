@@ -126,7 +126,9 @@ const CHAPITRES_OBJETS = [
     titre: "L'Œil",
     sousTitre: "Une fente de lumière dans la matière",
     photos: [
-      { f: "37.jpg", tirage: false, titre: "Iris", w: 2560, h: 1440 },
+      /* toile originale détourée (remplace la photo 37.jpg) : pièce unique.
+         ⚠ PROVISOIRE : diamètre (grandCote, en cm) et prix (0 = « sur demande ») à donner par Benjamin */
+      { f: "ferite-oeil.png", titre: "Iris", rond: true, unique: { grandCote: 80, prix: 0, support: "toile" }, w: 1600, h: 1598 },
       { f: "38.jpg", titre: "Regard", w: 2560, h: 1440 },
       { f: "42.jpg", cadre: [0.0312, 0.053, 0.0312, 0.053], titre: "Fêlure", w: 2560, h: 1510 },
       { f: "43.jpg", cadre: [0.2148, 0.0467, 0.2148, 0.0467], titre: "Lisière", w: 2560, h: 1502 }
