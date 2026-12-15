@@ -827,6 +827,7 @@
         uMask: { value: 0 }, uFog: { value: new THREE.Vector2(st.fog[0], st.fog[1]) }
       };
       const common = { vertexShader: PHOTO_VERT, fragmentShader: PHOTO_FRAG, transparent: true, extensions: { derivatives: true } };
+      if (w.items[0] && w.items[0].rond) u.uZoom.value = 0;   /* image de l'univers = toile détourée : goutte d'eau oui, zoom non */
       const mesh = new THREE.Mesh(geo, new THREE.ShaderMaterial({ ...common, uniforms: u }));
       const refl = new THREE.Mesh(geo, new THREE.ShaderMaterial({ ...common, uniforms: { ...u, uReflect: { value: 1 } }, depthWrite: false, side: THREE.DoubleSide }));
       mesh.userData.hubIndex = i;
