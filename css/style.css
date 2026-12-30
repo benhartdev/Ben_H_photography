@@ -578,6 +578,11 @@ body.is-atdive .focus { opacity: 0 !important; pointer-events: none !important; 
 }
 .shop-back:hover { background: var(--ink); color: var(--bg); border-color: var(--ink); }
 body.is-shop.is-entered:not(.is-warp):not(.is-atelier):not(.is-index):not(.is-focus) .shop-back { opacity: 1; pointer-events: auto; }
+.shop-back { white-space: nowrap; }
+/* téléphone : le haut est occupé par le menu → le bouton passe en bas, au centre */
+@media (max-width: 700px), (max-aspect-ratio: 4/5), (max-height: 520px) {
+  .shop-back { top: auto; bottom: calc(max(var(--pad), 16px) + 54px + env(safe-area-inset-bottom)); padding: 12px 22px; font-size: 12px; letter-spacing: .14em; }
+}
 .shop-end {
   position: fixed; inset: 0; z-index: 11; display: grid; place-items: center; padding: var(--pad);
   pointer-events: none; opacity: 0; transition: opacity 1.2s var(--ease);

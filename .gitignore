@@ -17,3 +17,6 @@ desktop.ini
 
 # Musiques originales (non publiées)
 son-originaux/
+
+# résultats des tests automatiques (rapport, captures) : restent sur le PC
+outils/tests/resultats/

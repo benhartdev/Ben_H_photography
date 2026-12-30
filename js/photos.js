@@ -371,7 +371,8 @@ const INTERIEURS = [
     carre: true, ouverture: [0.306, 0.2968, 0.5925, 0.5264] },
   { nom: "Buffet", image: "photos-web/interieurs/loft-console.jpg", largeur: 4.0, x: 0.528, y: 0.42, basMax: 0.525, vue: 0.5, clair: true, lumiere: 0.88,
     source: [0.53, -0.10],                   /* spots au-dessus du buffet */
-    eviter: [[0.215, 0.415, 0.335, 0.66]] }  /* la lampe champignon */
+    eviter: [[0.215, 0.415, 0.335, 0.66]],   /* la lampe champignon */
+    sansFormats: ["grand"] }                 /* un tirage de 150 cm ne tient pas entre le buffet et le haut de la photo */
 ];
 /* Anciens fonds (intérieurs de luxe), gardés de côté : pour les réutiliser, recopier ces lignes dans INTERIEURS.
   { nom: "Salon", image: "photos-web/interieurs/salon-luxe.jpg", largeur: 14, x: 0.5185, y: 0.45, basMax: 0.598, vue: 0.45, clair: true, lumiere: 0.95 },

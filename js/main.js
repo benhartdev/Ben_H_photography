@@ -2038,8 +2038,11 @@
   const atScenes = $("#atScenes");
   $("#atScenesGroup").hidden = SCENES.length < 2;
   /* une pièce peut être réservée à certaines œuvres (oeuvres), aux photos carrées (carre) */
-  function sceneOk(sc, it) {
+  /* …et une pièce peut refuser certains formats (sansFormats) : par défaut, le format choisi en ce moment */
+  function sceneOk(sc, it, fmt) {
     if (!sc || !sc.image || !it) return true;
+    if (fmt === undefined) fmt = AT.offer && AT.it === it ? AT.offer[AT.fi] : null;
+    if (fmt && sc.sansFormats && sc.sansFormats.includes(fmt.id)) return false;
     if (sc.oeuvres) return sc.oeuvres.includes(it.f);
     if (sc.sauf && sc.sauf.includes(it.f)) return false;
     if (sc.carre) {
@@ -2125,7 +2128,9 @@
        ou au-dessus sur téléphone) : jamais recadrée ni trop agrandie, donc nette ;
        une copie floutée de la même photo habille le reste de l'écran */
     const low = innerHeight < 520;   /* téléphone à l'horizontale */
-    const top0 = narrow || low ? 64 : 120, bot0 = narrow || low ? 40 : 56, side0 = narrow ? 16 : 60, dimR = narrow ? 70 : 110;   /* place pour le menu et les cotes */
+    /* en haut : sous le nom « Benjamin Hoffelé » + la place de la cote du haut (jamais cachée sous le menu) */
+    const brandB = $(".brand") ? $(".brand").getBoundingClientRect().bottom : 0;
+    const top0 = Math.max(narrow || low ? 64 : 120, Math.round(brandB + 36)), bot0 = narrow || low ? 40 : 56, side0 = narrow ? 16 : 60, dimR = narrow ? 70 : 110;   /* place pour le menu et les cotes */
     let k = Math.min(visW / iw, visH / ih) * 1.03;
     /* petit écran : on s'approche du mur (environ 4 m de large visibles) pour que l'œuvre soit bien lisible */
     if (narrow || low) k = Math.max(k, Math.max(visW / iw, visH / ih), (visW * sc.largeur) / (4 * iw));
@@ -2220,6 +2225,9 @@
       b.addEventListener("click", () => {
         AT.fi = i;
         if (!(AT.si in o[i].supports)) AT.si = Object.keys(o[i].supports)[0];
+        /* la pièce affichée n'accepte pas ce format (ex. Buffet en Grand) : on passe à une autre */
+        const cur = AT.want >= 0 ? AT.want : AT.sc;
+        if (cur >= 0 && !sceneOk(SCENES[cur], AT.it)) setScene(sceneFor(AT.it, -1)); else renderScenes();
         renderAtelier();
       });
       atFormats.appendChild(b);
@@ -2260,6 +2268,7 @@
   /* le plus grand format proposé */
   const bigFmt = (o) => o.reduce((a, x) => (x.dims[0] * x.dims[1] > a.dims[0] * a.dims[1] ? x : a));
   function updateAtelier(dt, f) {
+    if (AT.snapFrames > 0) { AT.snapFrames--; f = () => 1; }   /* tests automatiques : animations sautées */
     /* galerie (fond noir, sans repère) : la photo garde toujours la même taille ;
        seules les cotes changent, avec les mesures du format choisi */
     const gal = !(SCENES[AT.sc] && SCENES[AT.sc].image);
@@ -2522,7 +2531,7 @@
   }
   function buildShop(src) {
     const offer = offerFor(src);
-    const rooms = SCENES.map((sc, i) => ({ sc, i })).filter((r) => r.sc.image && sceneOk(r.sc, src));
+    const rooms = SCENES.map((sc, i) => ({ sc, i })).filter((r) => r.sc.image && sceneOk(r.sc, src, offer ? bigFmt(offer) : null));
     if (!offer || !rooms.length) return null;
     disposeShop();
     const from = src.world, big = bigFmt(offer);
@@ -2733,7 +2742,7 @@
       euler.set(mouse.ny * 0.045 * par, -mouse.nx * 0.075 * par, -velN * 0.02 * motion);
       camTargetQuat.setFromEuler(euler);
     }
-    const ck = atDive ? f(0.35) : mode === "focus" ? f(zoom.tk > 1.01 ? 0.25 : 0.08) : mode === "atelier" || AT.idx ? f(0.08) : f(0.14);
+    const ck = (mode === "atelier" && AT.snapFrames > 0) ? 1 : atDive ? f(0.35) : mode === "focus" ? f(zoom.tk > 1.01 ? 0.25 : 0.08) : mode === "atelier" || AT.idx ? f(0.08) : f(0.14);
     camera.position.lerp(camTargetPos, ck);
     camera.quaternion.slerp(camTargetQuat, ck);
     if (mode === "atelier" || AT.idx) updateAtelier(dt, f);
@@ -2894,6 +2903,42 @@
     audioInfo: () => (audio ? [...audio.tracks.entries()].map(([k, t]) => `${k.split('/').pop()} volume ${t.g.gain.value.toFixed(2)} ${t.el.paused ? 'en pause' : 'joue'}`).join(' | ') : 'pas de son'),
     atelier: () => openAtelier(focusItem),
     amb: () => [...ambLive.entries()].map(([i, v]) => `${i.titre}:${i.son}:${v.lvl.toFixed(2)}${v.src ? '' : '(prépa)'}`).join(' | ') + ` · musique×${audio ? audio.duck.gain.value.toFixed(2) : '-'}`,
+    /* poignées pour la batterie de tests (outils/tests/) : lecture de l'état et raccourcis */
+    test: {
+      etat: () => ({
+        mode, monde: W.nom, couloir: !!W.cfg.shop, focus: focusItem ? focusItem.titre : null, focusMonde: focusItem ? focusItem.world.nom : null,
+        oeuvre: AT.it ? AT.it.titre : null, oeuvreMonde: AT.it ? AT.it.world.nom : null, fichier: AT.it ? AT.it.f : null,
+        sc: AT.sc, want: AT.want, fi: AT.fi, si: AT.si, gal: !!AT.gal, rond: !!(AT.it && AT.it.rond), cadre: AT.it ? AT.it.cadre : null,
+        pur: !!(AT.it && AT.it.world.cfg.rendu === "pur"), prix: AT.price, enMouvement: !!(warp.active || atDive || hubReturn),
+        offre: AT.offer ? AT.offer.map((o) => ({ id: o.id, dims: o.dims, supports: Object.keys(o.supports) })) : null,
+        pieces: SCENES.map((sc, i) => ({ i, nom: sc.nom, ok: sceneOk(sc, AT.it), image: sc.image || null, largeur: sc.largeur, ouverture: sc.ouverture || null,
+          telle: !!sc.telle, eviter: sc.eviter || null, basMax: sc.basMax || null, sansFormats: sc.sansFormats || null,
+          okOeuvre: sceneOk(sc, AT.it, null) })),
+        imagePiece: atBg.naturalWidth ? { w: atBg.naturalWidth, h: atBg.naturalHeight, src: atBg.getAttribute("src") } : null
+      }),
+      mondes: () => worlds.map((w, i) => ({ i, nom: w.nom, n: w.items.length })),
+      oeuvres: (wi) => worlds[wi].items.map((it, i) => ({ i, titre: it.titre, f: it.f, vente: !!offerFor(it), rond: !!it.rond, unique: !!it.unique, ratio: it.ratio, chargee: !!it.lowTex })),
+      /* ouvre directement le configurateur sur une œuvre (sans passer par le couloir) */
+      configurer: (wi, ii) => {
+        const it = worlds[wi].items[ii];
+        if (!it || !offerFor(it)) return false;
+        if (mode === "atelier") closeAtelier(true);
+        if (W !== it.world) switchWorld(it.world);
+        buildAtelier(); landOn(it); enterAtelier(it);
+        return true;
+      },
+      piece: (i) => { setScene(i, true); },
+      format: (i) => { if (atFormats.children[i]) atFormats.children[i].click(); },
+      support: (i) => { if (atSupports.children[i]) atSupports.children[i].click(); },
+      sauter: (n) => { AT.snapFrames = n || 4; AT.ro.ok = false; },
+      /* rectangle à l'écran de l'œuvre en 3D (mode Galerie) */
+      rect3D: () => {
+        if (!AT.art) return null;
+        const w = AT.cur.w, h = AT.cur.h, pts = [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([a, b]) => { tmpV.set(AT.ax + a * w / 2, AY + AT.cy + b * h / 2, AT.thick).project(camera); return [((tmpV.x + 1) / 2) * innerWidth, ((1 - tmpV.y) / 2) * innerHeight]; });
+        const xs = pts.map((p) => p[0]), ys = pts.map((p) => p[1]);
+        return { x: Math.min(...xs), y: Math.min(...ys), w: Math.max(...xs) - Math.min(...xs), h: Math.max(...ys) - Math.min(...ys) };
+      }
+    },
     zoomInfo: () => ({ k: +zoom.k.toFixed(2), tk: +zoom.tk.toFixed(2), x: +zoom.tx.toFixed(3), y: +zoom.ty.toFixed(3), mode }),
     info: () => ({ world: W.nom, MAX_S: W.MAX_S, current, target, mode, entered, loaded: doneCount, total: totalCount, errors: worlds.flatMap((w) => w.items.filter((i) => i.state === "error").map((i) => i.url)) }),
     cadres: () => worlds.flatMap((w) => w.items.filter((i) => i.cadre).map((i) => `${w.nom}/${i.titre}: l${(i.cadre.l*100).toFixed(1)} t${(i.cadre.t*100).toFixed(1)} r${(i.cadre.r*100).toFixed(1)} b${(i.cadre.b*100).toFixed(1)}`)).join(' | ') + ` · chargées ${doneCount}/${totalCount}`,
