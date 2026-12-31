@@ -78,7 +78,7 @@
       ink: "rgba(238,231,220,", accent: "rgba(222,190,140,", dust: [1.0, 0.86, 0.66], dustCount: 2400
     },
     ecrin: {
-      bg: 0x0a0a0b, step: 6.4, chGap: 11, view: 5.2, fog: [8, 31],
+      bg: 0x06070b, step: 6.4, chGap: 11, view: 5.2, fog: [8, 31],
       ink: "rgba(238,233,224,", accent: "rgba(214,188,136,", dust: [0.72, 0.78, 1.0], dustCount: 1600
     }
   };
@@ -305,7 +305,7 @@
       if (ecrin) {
         it.light = { value: 0 };
         const beamMat = new THREE.ShaderMaterial({
-          uniforms: { uColor: { value: new THREE.Color(0.9, 0.9, 0.9) }, uInt: it.light, uTime },
+          uniforms: { uColor: { value: new THREE.Color(0.86, 0.9, 1.0) }, uInt: it.light, uTime },
           vertexShader: BEAM_VERT, fragmentShader: BEAM_FRAG,
           transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide
         });
@@ -315,9 +315,9 @@
           vertexShader: GLOW_VERT, fragmentShader: GLOW_FRAG,
           transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, userData: { k }
         });
-        it.pool = new THREE.Mesh(poolGeo, glowMat(new THREE.Color(0.86, 0.86, 0.86), 2.0, 0.28));   /* lumière neutre : pas de teinte bleue */
+        it.pool = new THREE.Mesh(poolGeo, glowMat(new THREE.Color(0.78, 0.84, 1.0), 2.0, 0.28));
         it.pool.rotation.x = -Math.PI / 2;
-        it.halo = new THREE.Mesh(quad, glowMat(new THREE.Color(0.5, 0.5, 0.5), 2.6, 0.11));
+        it.halo = new THREE.Mesh(quad, glowMat(new THREE.Color(0.35, 0.45, 0.95), 2.6, 0.11));
         it.halo.renderOrder = -1;
         w.group.add(it.beam, it.pool, it.halo);
       }
