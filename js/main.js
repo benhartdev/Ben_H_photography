@@ -69,7 +69,7 @@
 
   const STYLES = {
     couloir: {
-      bg: 0x0a0a0b, step: 4.4, chGap: 10, view: 6.2, fog: [9, 34],
+      bg: 0x040404, step: 4.4, chGap: 10, view: 6.2, fog: [9, 34],
       ink: "rgba(235,231,224,", accent: "rgba(235,231,224,", dust: [0.93, 0.91, 0.87], dustCount: 2400
     },
     /* comme le couloir, mais aux tons chauds : poussière dorée, accents ambrés */
